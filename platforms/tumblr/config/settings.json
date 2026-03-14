@@ -1,0 +1,60 @@
+{
+    "scraper": {
+        "timeout_ms": 15000,
+        "max_scrolls": 10,
+        "sub_reply_max_scrolls": 3,
+        "fetch_media": true,
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "viewport": {
+            "width": 1280,
+            "height": 900
+        },
+        "locale": "en-US",
+        "initial_sleep": 4.0,
+        "sleep_time": 2.0,
+        "scroll_step": 600,
+        "sub_scroll_step": 400,
+        "sub_sleep_time": 1.5
+    },
+    "screenshot": {
+        "enabled": true,
+        "timeout_ms": 15000,
+        "slow_mo": 800,
+        "viewport": {
+            "width": 640,
+            "height": 900
+        },
+        "device_scale_factor": 2,
+        "crop_images": true,
+        "crop_debug": false
+    },
+    "tts": {
+        "enabled": true,
+        "pocket_tts": {
+            "_comment_voices": "Built-in: alba, marius, javert, jean, fantine, cosette, eponine, azelma. Or provide a .wav/.safetensors path for voice cloning.",
+            "voice": "alba",
+            "temperature": 0.7,
+            "speed": 1.0,
+            "keep_pitch": true
+        }
+    },
+    "video": {
+        "enabled": false,
+        "backend": "ffmpeg",
+        "width": 1080,
+        "height": 1920,
+        "background_video": "assets/backgrounds/minecraft",
+        "bg_volume": 0.1,
+        "max_sub_replies": 1,
+        "margin_time": 0.3
+    },
+    "filter": {
+        "min_likes": 0,
+        "min_sub_likes": 0
+    },
+    "output": {
+        "data_filename": "data.json",
+        "manifest_filename": "manifest.json",
+        "artifacts_dir": "artifacts/tumblr"
+    }
+}

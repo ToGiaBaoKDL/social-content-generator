@@ -1,0 +1,21 @@
+# Core
+typer>=0.9
+playwright>=1.40
+
+# TTS (Pocket-TTS — Kyutai Labs)
+pocket-tts
+scipy
+
+# Vietnamese TTS (Edge-TTS & VieNeu)
+edge-tts
+pydub
+torch
+
+# Video & Downloaders
+yt-dlp>=2024.0.0
+
+# Storage & Image Processing
+fsspec>=2024.2.0
+s3fs>=2024.2.0
+opencv-python-headless>=4.9.0
+beautifulsoup4

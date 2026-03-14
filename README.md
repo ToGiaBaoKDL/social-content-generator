@@ -1,0 +1,177 @@
+# Social Content Generator (SCG)
+
+Automated **scrape → screenshot → TTS → video** pipeline for social media platforms.
+Each platform pipeline follows 5 steps: scrape post, capture screenshots, synthesize TTS, assemble vertical video, and save results.
+
+| Platform | Module | Language | TTS |
+|----------|--------|-----------|-----|
+| Twitter/X | `platforms.twitter` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
+| Tumblr | `platforms.tumblr` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
+| Threads | `platforms.threads` | Vietnamese | Edge-TTS / VieNeu |
+| Noron.vn | `platforms.noron` | Vietnamese | Edge-TTS / VieNeu |
+
+---
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+playwright install chromium
+sudo apt install ffmpeg -y
+```
+
+---
+
+## Usage
+
+### Twitter/X
+
+```bash
+# Login once (save cookies)
+python -m platforms.twitter login
+
+# Scrape + screenshot + TTS + video
+python -m platforms.twitter scrape "https://x.com/user/status/ID" -v
+
+# Custom settings
+python -m platforms.twitter scrape "URL" -l 200 --voice marius --headless
+```
+
+**Main Flags:**
+
+| Flag | Description | Default |
+|------|--------|----------|
+| `-l / --min-likes` | Filter replies by like count | `settings.json` |
+| `-sl / --min-sub-likes` | Filter sub-replies | `settings.json` |
+| `-s / --screenshot` | Capture screenshots | `settings.json` |
+| `-t / --tts` | Generate audio *(implies -s)* | `settings.json` |
+| `-v / --video` | Create video *(implies -t -s)* | `settings.json` |
+| `--voice` | Voice: `alba`, `marius`, `fantine` ... or `.wav` path | `alba` |
+| `--headless` | Run browser in headless mode | off |
+
+---
+
+### Threads
+
+```bash
+python -m platforms.threads login
+python -m platforms.threads scrape "https://www.threads.com/@user/post/ID" -v
+```
+
+**Additional Flags:**
+
+| Flag | Description |
+|------|--------|
+| `--provider` | TTS: `edge-tts` or `vieneu` |
+| `--voice` | Voice override |
+
+---
+
+### Tumblr
+
+```bash
+python -m platforms.tumblr login
+python -m platforms.tumblr scrape "https://user.tumblr.com/post/ID" -v
+```
+
+**Additional Flags:**
+
+| Flag | Description |
+|------|--------|
+| `-l / --min-notes` | Filter notes by interaction count |
+| `--provider` | TTS: `edge-tts` or `vieneu` |
+| `--voice` | Voice override |
+
+---
+
+### Noron.vn
+
+```bash
+python -m platforms.noron login    # optional
+python -m platforms.noron scrape "https://noron.vn/posts/SLUG" -v
+
+# Custom settings
+python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
+```
+
+**Additional Flags:**
+
+| Flag | Description |
+|------|--------|
+| `-l / --min-upvotes` | Filter answers by upvotes |
+| `--provider` | TTS: `edge-tts` or `vieneu` |
+
+---
+
+## Directory Structure
+
+```
+social-content-generator/
+├── platforms/
+│   ├── noron/           __main__.py · scraper.py · pipeline.py · config/
+│   ├── threads/         __main__.py · scraper.py · pipeline.py · config/
+│   ├── tumblr/          __main__.py · scraper.py · pipeline.py · config/
+│   └── twitter/         __main__.py · scraper.py · pipeline.py · config/
+│
+├── utils/
+│   ├── video.py               # FFmpeg engine (lineage-stack layout, shared)
+│   ├── manifest.py            # image ↔ text ↔ audio map
+│   ├── storage.py             # artifact dir & JSON I/O (local + S3)
+│   ├── pipeline_runner.py     # shared 5-step pipeline orchestrator
+│   ├── config_loader.py       # settings.json loader (shared)
+│   ├── screenshot_base.py     # shared Playwright helpers
+│   ├── vi/  tts.py · text_processor.py   # Vietnamese TTS & text normalization
+│   ├── en/  tts.py · text_processor.py   # English TTS & text normalization
+│   ├── noron/    screenshot.py            # DOM element-level capture
+│   ├── threads/  screenshot.py · image.py
+│   ├── tumblr/   screenshot.py · image.py
+│   └── twitter/  screenshot.py · image.py
+│
+├── credentials/
+│   ├── twitter_cookies.json
+│   ├── threads_cookies.json
+│   ├── tumblr_cookies.json
+│   └── noron_cookies.json
+│
+├── assets/backgrounds/        # background videos (categorized by name)
+└── artifacts/                 # scrape results, default local (S3 supported)
+```
+
+---
+
+## Output per Post
+
+```
+artifacts/<platform>/<account>_<post_id>/
+  data.json        ← raw scrape data
+  manifest.json    ← image ↔ text ↔ audio mapping
+  00_main.png / .wav
+  01_<reply>.png / .wav
+  final_video.mp4
+```
+
+---
+
+## Configuration
+
+Each platform has a `platforms/<name>/config/settings.json` file. Common parameters:
+
+```jsonc
+{
+  "output": { "artifacts_dir": "artifacts/twitter" },   // or "s3://bucket/path"
+  "filter": { "min_likes": 100, "min_sub_likes": 0 },
+  "screenshot": { "enabled": true, "crop_images": true },
+  "tts": { "enabled": true },
+  "video": { "enabled": true, "background_video": "assets/backgrounds/minecraft" }
+}
+```
+
+---
+
+## Utilities
+
+```bash
+# Download & split background videos from YouTube
+python -m scripts.download_bg "https://youtube.com/shorts/..." \
+       --name minecraft --splits 3 --quality 720p
+```
