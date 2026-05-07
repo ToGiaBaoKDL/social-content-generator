@@ -6,6 +6,7 @@ line above the action-button row (Like / Reply / Repost / Share).
 This approach is more reliable than HoughLines for Twitter's 1px
 ~242-gray separator.
 """
+
 import os
 import cv2
 import numpy as np
@@ -17,11 +18,12 @@ from utils.console import ConsoleFormatter
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 # Search for separator only in the lower portion of the image
-_ACTION_REGION_FRAC = 0.95   # stop searching above this fraction from top
-_CONTENT_TOP_FRAC   = 0.20   # don't search in the very top whitespace
+_ACTION_REGION_FRAC = 0.95  # stop searching above this fraction from top
+_CONTENT_TOP_FRAC = 0.20  # don't search in the very top whitespace
 
 
 # ── Core algorithm ────────────────────────────────────────────────────────────
+
 
 def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None]:
     """Locate the separator row and return (crop_y, optional debug image).
@@ -39,14 +41,14 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None
     mid_x0, mid_x1 = int(w * 0.2), int(w * 0.8)
     middle = gray[:, mid_x0:mid_x1]
 
-    stds  = np.std(middle,  axis=1)
+    stds = np.std(middle, axis=1)
     means = np.mean(middle, axis=1)
 
     debug_img = img.copy() if debug else None
-    crop_y    = 0
+    crop_y = 0
 
     bottom = int(h * _ACTION_REGION_FRAC)
-    top    = int(h * _CONTENT_TOP_FRAC)
+    top = int(h * _CONTENT_TOP_FRAC)
 
     for y in range(bottom, top, -1):
         if stds[y] < 3.0 and 230 <= means[y] <= 248:
@@ -54,7 +56,7 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None
             break
 
     if crop_y == 0:
-        crop_y = h   # fallback: keep whole image
+        crop_y = h  # fallback: keep whole image
 
     if debug and debug_img is not None:
         cv2.line(debug_img, (0, crop_y), (w, crop_y), (0, 255, 0), 3)
@@ -63,6 +65,7 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def crop_screenshots(
     paths: Dict[str, str],

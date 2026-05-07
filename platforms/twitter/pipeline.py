@@ -40,9 +40,10 @@ def generate_video(
         video_height=settings.video.height,
         bg_volume=settings.video.bg_volume,
         margin_time=settings.video.margin_time,
-        calling_file=__file__,
     )
 
 
-def crop_screenshots(paths: Dict[str, str], out_dir: str, *, crop_debug: bool = False) -> None:
+def crop_screenshots(
+    paths: Dict[str, str], out_dir: str, *, crop_debug: bool = False
+) -> None:
     _crop(paths, out_dir, settings.screenshot, crop_debug=crop_debug)

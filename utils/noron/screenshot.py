@@ -9,6 +9,7 @@ Naming convention:
     01_{author}.png
     01_{author}_sub_00_{sub_author}.png
 """
+
 import os
 import re
 import time
@@ -20,9 +21,8 @@ from utils.screenshot_base import sanitize, load_cookies
 
 # ── Selectors ─────────────────────────────────────────────────────────────────
 
-SEL_ANSWER_CARD  = '[class*="styles_container_"][class*="nr-card"]'
-SEL_SUB_REPLY    = '[class*="styles_container_"][class*="styles_comment_"]'
-
+SEL_ANSWER_CARD = '[class*="styles_container_"][class*="nr-card"]'
+SEL_SUB_REPLY = '[class*="styles_container_"][class*="styles_comment_"]'
 
 
 def _build_jobs(
@@ -33,21 +33,36 @@ def _build_jobs(
     """Build (path, key, ans_idx, sub_idx) for each screenshot to take."""
     jobs = [(os.path.join(out_dir, "00_main.png"), "main", None, None)]
     for idx, reply in enumerate(filtered_replies):
-        author    = sanitize(reply.get("author", "unknown"))
+        author = sanitize(reply.get("author", "unknown"))
         reply_key = f"reply_{idx}"
-        ans_idx   = reply.get("dom_idx", idx)
-        jobs.append((os.path.join(out_dir, f"{idx+1:02d}_{author}.png"), reply_key, ans_idx, None))
+        ans_idx = reply.get("dom_idx", idx)
+        jobs.append(
+            (
+                os.path.join(out_dir, f"{idx + 1:02d}_{author}.png"),
+                reply_key,
+                ans_idx,
+                None,
+            )
+        )
         for jdx, sub in enumerate(reply.get("replies", [])):
             sub_author = sanitize(sub.get("author", "unknown"))
-            sub_idx    = sub.get("dom_idx", jdx)
-            jobs.append((
-                os.path.join(out_dir, f"{idx+1:02d}_{author}_sub_{jdx:02d}_{sub_author}.png"),
-                f"{reply_key}_sub_{jdx}", ans_idx, sub_idx,
-            ))
+            sub_idx = sub.get("dom_idx", jdx)
+            jobs.append(
+                (
+                    os.path.join(
+                        out_dir,
+                        f"{idx + 1:02d}_{author}_sub_{jdx:02d}_{sub_author}.png",
+                    ),
+                    f"{reply_key}_sub_{jdx}",
+                    ans_idx,
+                    sub_idx,
+                )
+            )
     return jobs
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def screenshot_thread(
     *,
@@ -97,7 +112,7 @@ def screenshot_thread(
                 ConsoleFormatter.print_colored(
                     f"  [ss] Still redirected to {page.url} — screenshots may be from wrong page.\n"
                     "  Tip: run `python -m platforms.noron login` to save a session first.",
-                    "RED"
+                    "RED",
                 )
 
         ConsoleFormatter.print_colored(f"  [ss] Final URL: {page.url}", "CYAN")
@@ -141,11 +156,18 @@ def screenshot_thread(
         }""")
         time.sleep(0.5)
 
-        for path, key, ans_idx, sub_idx in _build_jobs(thread_post, filtered_replies, out_dir):
+        for path, key, ans_idx, sub_idx in _build_jobs(
+            thread_post, filtered_replies, out_dir
+        ):
             try:
                 if ans_idx is None:
                     shot = False
-                    for sel in ['[class*="styles_question_"]', '[class*="styles_post_"]', "article", '[class*="styles_container_"]']:
+                    for sel in [
+                        '[class*="styles_question_"]',
+                        '[class*="styles_post_"]',
+                        "article",
+                        '[class*="styles_container_"]',
+                    ]:
                         el = page.locator(sel).first
                         try:
                             if el.count() > 0:
@@ -159,20 +181,34 @@ def screenshot_thread(
                     if not shot:
                         page.evaluate("window.scrollTo(0, 0)")
                         time.sleep(0.3)
-                        page.screenshot(path=path, clip={"x": 0, "y": 0, "width": page.viewport_size["width"], "height": 600})
+                        page.screenshot(
+                            path=path,
+                            clip={
+                                "x": 0,
+                                "y": 0,
+                                "width": page.viewport_size["width"],
+                                "height": 600,
+                            },
+                        )
                 elif sub_idx is None:
                     cards = page.locator(SEL_ANSWER_CARD)
                     if ans_idx < cards.count():
                         card = cards.nth(ans_idx)
                         card.scroll_into_view_if_needed()
                         # Hide sub-replies
-                        card.locator(SEL_SUB_REPLY).evaluate_all("els => els.forEach(e => e.style.display = 'none')")
+                        card.locator(SEL_SUB_REPLY).evaluate_all(
+                            "els => els.forEach(e => e.style.display = 'none')"
+                        )
                         time.sleep(0.2)
                         card.screenshot(path=path)
                         # Restore
-                        card.locator(SEL_SUB_REPLY).evaluate_all("els => els.forEach(e => e.style.display = '')")
+                        card.locator(SEL_SUB_REPLY).evaluate_all(
+                            "els => els.forEach(e => e.style.display = '')"
+                        )
                     else:
-                        ConsoleFormatter.print_colored(f"  [ss] Card {ans_idx} out of range", "YELLOW")
+                        ConsoleFormatter.print_colored(
+                            f"  [ss] Card {ans_idx} out of range", "YELLOW"
+                        )
                         continue
                 else:
                     cards = page.locator(SEL_ANSWER_CARD)
@@ -185,7 +221,9 @@ def screenshot_thread(
                     else:
                         continue
 
-                ConsoleFormatter.print_colored(f"  [ss] {key} → {os.path.basename(path)}", "GREEN")
+                ConsoleFormatter.print_colored(
+                    f"  [ss] {key} → {os.path.basename(path)}", "GREEN"
+                )
                 result[key] = path
             except Exception as exc:
                 ConsoleFormatter.print_colored(f"  [ss] FAIL {key}: {exc}", "RED")

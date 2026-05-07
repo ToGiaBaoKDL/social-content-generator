@@ -3,21 +3,23 @@ utils/threads/screenshot.py — Playwright screenshot for Threads posts.
 
 Navigates to each reply's individual URL and captures the focal post block.
 """
+
 import os
 from typing import Dict, List, Optional
+from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
-from utils.screenshot_base import build_jobs, load_cookies, sanitize
+from utils.screenshot_base import build_jobs, load_cookies
 
-BASE_URL       = "https://www.threads.com"
+BASE_URL = "https://www.threads.com"
 BLOCK_SELECTOR = '[data-pressable-container="true"]'
 
 # ── Private capture ───────────────────────────────────────────────────────────
 
+
 def _capture(page, url: str, path: str, timeout_ms: int) -> bool:
     """Navigate to *url* and screenshot the focal post block."""
-    from urllib.parse import urlparse
     try:
         post_path = urlparse(url).path
         page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
@@ -35,7 +37,9 @@ def _capture(page, url: str, path: str, timeout_ms: int) -> bool:
         ConsoleFormatter.print_colored(f"  [ss] FAIL {url}: {exc}", "RED")
         return False
 
+
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def screenshot_thread(
     *,
@@ -62,9 +66,13 @@ def screenshot_thread(
         load_cookies(cookies_file, ctx)
         page = ctx.new_page()
 
-        for url, path, key in build_jobs(thread_url, filtered_replies, out_dir, BASE_URL):
+        for url, path, key in build_jobs(
+            thread_url, filtered_replies, out_dir, BASE_URL
+        ):
             if _capture(page, url, path, timeout_ms):
-                ConsoleFormatter.print_colored(f"  [ss] {key} → {os.path.basename(path)}", "GREEN")
+                ConsoleFormatter.print_colored(
+                    f"  [ss] {key} → {os.path.basename(path)}", "GREEN"
+                )
                 result[key] = path
 
         browser.close()

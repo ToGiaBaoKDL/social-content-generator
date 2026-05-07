@@ -5,6 +5,7 @@ Providers:
   • edge-tts  — Free Microsoft Edge neural voice (MP3).
   • vieneu    — Local Vietnamese TTS with voice cloning (WAV).
 """
+
 import os
 import asyncio
 import subprocess
@@ -13,10 +14,12 @@ import concurrent.futures
 from typing import Dict, Any, Optional
 
 import edge_tts
+from utils.console import ConsoleFormatter
 from utils.manifest import save_manifest
 from utils.vi.text_processor import normalize_for_tts
 
 # ── Edge-TTS ──────────────────────────────────────────────────────────────────
+
 
 def _speed_to_rate_str(speed: float) -> str:
     """Convert a float speed (e.g. 1.2) to an edge-tts rate string (e.g. '+20%')."""
@@ -25,15 +28,18 @@ def _speed_to_rate_str(speed: float) -> str:
     pct = int(round((speed - 1.0) * 100))
     return f"+{pct}%" if pct >= 0 else f"{pct}%"
 
+
 def synth_edge(text: str, path: str, voice: str, speed: float = 1.0) -> None:
     """Edge-TTS synthesis → MP3."""
     rate_str = _speed_to_rate_str(speed)
     asyncio.run(edge_tts.Communicate(text, voice, rate=rate_str).save(path))
 
+
 # ── VieNeu ────────────────────────────────────────────────────────────────────
 
 _VIENEU_ENGINE = None
 _vi_lock = threading.Lock()
+
 
 def get_vieneu(settings_tts) -> Any:
     """Lazy-initialize VieNeu engine (singleton, kept in memory between calls)."""
@@ -41,11 +47,13 @@ def get_vieneu(settings_tts) -> Any:
     if _VIENEU_ENGINE is None:
         try:
             import torch
+
             device = "cuda" if torch.cuda.is_available() else "cpu"
         except ImportError:
             device = "cpu"
 
         from vieneu import Vieneu
+
         _VIENEU_ENGINE = Vieneu(
             backbone_repo=settings_tts.vieneu.backbone_repo,
             codec_repo=settings_tts.vieneu.codec_repo,
@@ -53,6 +61,7 @@ def get_vieneu(settings_tts) -> Any:
             codec_device=device,
         )
     return _VIENEU_ENGINE
+
 
 def synth_vieneu(text: str, path: str, voice: str, settings_tts) -> None:
     """VieNeu-TTS synthesis → WAV, with optional speed adjustment via ffmpeg."""
@@ -82,29 +91,46 @@ def synth_vieneu(text: str, path: str, voice: str, settings_tts) -> None:
     if speed != 1.0:
         _apply_speed(wav_path, speed, keep_pitch)
 
+
 def _apply_speed(wav_path: str, speed: float, keep_pitch: bool) -> None:
     """Apply speed change to a WAV file in-place."""
     temp_path = wav_path + ".tmp.wav"
     try:
         if keep_pitch:
             subprocess.run(
-                ["ffmpeg", "-y", "-i", wav_path, "-filter:a", f"atempo={speed}", temp_path],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    wav_path,
+                    "-filter:a",
+                    f"atempo={speed}",
+                    temp_path,
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             os.replace(temp_path, wav_path)
         else:
             from pydub import AudioSegment
+
             sound = AudioSegment.from_file(wav_path)
-            faster = sound._spawn(sound.raw_data, overrides={
-                "frame_rate": int(sound.frame_rate * speed),
-            }).set_frame_rate(sound.frame_rate)
+            faster = sound._spawn(
+                sound.raw_data,
+                overrides={
+                    "frame_rate": int(sound.frame_rate * speed),
+                },
+            ).set_frame_rate(sound.frame_rate)
             faster.export(wav_path, format="wav")
     except Exception as e:
         if os.path.exists(temp_path):
             os.remove(temp_path)
         raise e
 
+
 # ── Public API ─────────────────────────────────────────────────────────────────
+
 
 def generate_audio_vi(
     manifest: Dict[str, Any],
@@ -139,15 +165,19 @@ def generate_audio_vi(
     if active_provider == "edge-tts":
         ext = ".mp3"
         speed = getattr(settings_tts.edge_tts, "speed", 1.0)
+
         def synth_fn(text, path, v):
             synth_edge(text, path, v, speed=speed)
     elif active_provider == "vieneu":
         ext = ".wav"
         get_vieneu(settings_tts)  # warm up
+
         def synth_fn(text, path, v):
             synth_vieneu(text, path, v, settings_tts)
     else:
-        raise ValueError(f"Unknown TTS provider: {active_provider!r}. Choose: ['edge-tts', 'vieneu']")
+        raise ValueError(
+            f"Unknown TTS provider: {active_provider!r}. Choose: ['edge-tts', 'vieneu']"
+        )
 
     def _process(key: str, entry: Dict[str, Any]) -> None:
         raw_text = (entry.get("text") or "").strip()
@@ -166,14 +196,13 @@ def generate_audio_vi(
             synth_fn(tts_text, audio_path, voice)
             entry["audio"] = audio_file
         except Exception as exc:
-            print(f"  [tts] FAIL {key}: {exc}")
+            ConsoleFormatter.print_colored(f"  [tts] FAIL {key}: {exc}", "RED")
 
     max_workers = min(len(manifest), (os.cpu_count() or 4) * 2)
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
-        concurrent.futures.wait([
-            pool.submit(_process, key, entry)
-            for key, entry in manifest.items()
-        ])
+        concurrent.futures.wait(
+            [pool.submit(_process, key, entry) for key, entry in manifest.items()]
+        )
 
     save_manifest(manifest, out_dir)
     return manifest

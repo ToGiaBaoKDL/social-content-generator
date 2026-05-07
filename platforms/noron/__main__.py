@@ -1,45 +1,83 @@
-import json
 import typer
 from typing import Annotated, Optional
-from playwright.sync_api import sync_playwright
 from .scraper import NoronScraper
+from utils.auth import interactive_login
 from utils.console import ConsoleFormatter
-from .pipeline import screenshot_thread, generate_audio, generate_video, crop_screenshots
+from .pipeline import (
+    screenshot_thread,
+    generate_audio,
+    generate_video,
+    crop_screenshots,
+)
 from utils.storage import artifact_dir as _artifact_dir, save_post as _save_post
 from .config import settings, PROJECT_ROOT
 from utils.pipeline_runner import run_pipeline, PipelineConfig
+
 app = typer.Typer(add_completion=False, help="Noron scraper & content pipeline.")
+
+
 @app.command()
 def scrape(
     url: Annotated[str, typer.Argument(help="Full Noron post URL")],
-    min_upvotes: Annotated[int, typer.Option("-l", "--min-upvotes",
-        help="Min upvotes for answers.")] = settings.filter.min_upvotes,
-    min_sub_likes: Annotated[int, typer.Option("-sl", "--min-sub-likes",
-        help="Min likes for sub-replies (0 = keep all).")] = settings.filter.min_sub_likes,
-    screenshot: Annotated[bool, typer.Option("--screenshot/--no-screenshot", "-s",
-        help="Screenshot main post + filtered replies.")] = settings.screenshot.enabled,
-    tts: Annotated[bool, typer.Option("--tts/--no-tts", "-t",
-        help="Generate audio (implies --screenshot).")] = settings.tts.enabled,
-    video: Annotated[bool, typer.Option("--video/--no-video", "-v",
-        help="Generate vertical video (implies --tts and --screenshot).")] = settings.video.enabled,
-    backend: Annotated[str, typer.Option("--backend",
-        help="Video rendering backend ('ffmpeg').")] = settings.video.backend,
-    provider: Annotated[str, typer.Option("--provider",
-        help="TTS provider: 'edge-tts' or 'vieneu'.")] = settings.tts.active_provider,
-    voice: Annotated[Optional[str], typer.Option("--voice",
-        help="TTS voice override.")] = None,
-    verbose: Annotated[bool, typer.Option("--verbose",
-        help="Print full post and all replies.")] = False,
-    crop_debug: Annotated[bool, typer.Option("--crop-debug/--no-crop-debug",
-        help="Save debug images showing OpenCV crop lines.")] = settings.screenshot.crop_debug,
-    headless: Annotated[bool, typer.Option("--headless",
-        help="Run browser headless.")] = False,
+    min_upvotes: Annotated[
+        int, typer.Option("-l", "--min-upvotes", help="Min upvotes for answers.")
+    ] = settings.filter.min_upvotes,
+    min_sub_likes: Annotated[
+        int,
+        typer.Option(
+            "-sl", "--min-sub-likes", help="Min likes for sub-replies (0 = keep all)."
+        ),
+    ] = settings.filter.min_sub_likes,
+    screenshot: Annotated[
+        bool,
+        typer.Option(
+            "--screenshot/--no-screenshot",
+            "-s",
+            help="Screenshot main post + filtered replies.",
+        ),
+    ] = settings.screenshot.enabled,
+    tts: Annotated[
+        bool,
+        typer.Option(
+            "--tts/--no-tts", "-t", help="Generate audio (implies --screenshot)."
+        ),
+    ] = settings.tts.enabled,
+    video: Annotated[
+        bool,
+        typer.Option(
+            "--video/--no-video",
+            "-v",
+            help="Generate vertical video (implies --tts and --screenshot).",
+        ),
+    ] = settings.video.enabled,
+    provider: Annotated[
+        str, typer.Option("--provider", help="TTS provider: 'edge-tts' or 'vieneu'.")
+    ] = settings.tts.active_provider,
+    voice: Annotated[
+        Optional[str], typer.Option("--voice", help="TTS voice override.")
+    ] = None,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", help="Print full post and all replies.")
+    ] = False,
+    crop_debug: Annotated[
+        bool,
+        typer.Option(
+            "--crop-debug/--no-crop-debug",
+            help="Save debug images showing OpenCV crop lines.",
+        ),
+    ] = settings.screenshot.crop_debug,
+    headless: Annotated[
+        bool, typer.Option("--headless", help="Run browser headless.")
+    ] = False,
 ) -> None:
-    cookies = str(settings.credentials_file) if settings.credentials_file.exists() else None
+    cookies = (
+        str(settings.credentials_file) if settings.credentials_file.exists() else None
+    )
     if not cookies:
         ConsoleFormatter.print_colored(
             "No credentials found — run `python -m platforms.noron login` first "
-            "for authenticated access. Continuing anonymously.", "YELLOW",
+            "for authenticated access. Continuing anonymously.",
+            "YELLOW",
         )
     scraper = NoronScraper(
         headless=headless,
@@ -65,8 +103,12 @@ def scrape(
             tts_fn=generate_audio,
             video_fn=generate_video,
             crop_fn=crop_screenshots,
-            artifact_dir_fn=lambda base, author, url: _artifact_dir(base, author, url, settings.output),
-            save_post_fn=lambda data, out_dir: _save_post(data, out_dir, settings.output),
+            artifact_dir_fn=lambda base, author, url: _artifact_dir(
+                base, author, url, settings.output
+            ),
+            save_post_fn=lambda data, out_dir: _save_post(
+                data, out_dir, settings.output
+            ),
             project_root=str(PROJECT_ROOT),
             tts_extra={"provider": provider},
         ),
@@ -80,38 +122,18 @@ def scrape(
         cookies=cookies,
         platform_name="noron",
     )
+
+
 @app.command()
 def login() -> None:
-    settings.credentials_file.parent.mkdir(parents=True, exist_ok=True)
-    ConsoleFormatter.print_colored(
-        "Opening browser — log in to Noron, then press Enter here.", "YELLOW", bold=True,
+    interactive_login(
+        login_url="https://www.noron.vn/posts/home",
+        credentials_file=settings.credentials_file,
+        viewport=settings.scraper.viewport,
+        locale=settings.scraper.locale,
+        user_agent=settings.scraper.user_agent,
     )
-    with sync_playwright() as pw:
-        try:
-            browser = pw.chromium.launch(
-                headless=False,
-                channel="chrome",
-                args=["--disable-blink-features=AutomationControlled"]
-            )
-        except Exception:
-            browser = pw.chromium.launch(
-                headless=False,
-                args=["--disable-blink-features=AutomationControlled"]
-            )
-        ctx = browser.new_context(
-            viewport=settings.scraper.viewport,
-            locale=settings.scraper.locale,
-            user_agent=settings.scraper.user_agent,
-        )
-        page = ctx.new_page()
-        page.goto("https://www.noron.vn/posts/home")
-        input("  → After logging in successfully, press Enter here to save cookies and exit…")
-        cookies = ctx.cookies()
-        browser.close()
-    with open(settings.credentials_file, "w", encoding="utf-8") as f:
-        json.dump(cookies, f, ensure_ascii=False, indent=2)
-    ConsoleFormatter.print_colored(
-        f"Saved {len(cookies)} cookies → {settings.credentials_file}", "GREEN", bold=True,
-    )
+
+
 if __name__ == "__main__":
     app()

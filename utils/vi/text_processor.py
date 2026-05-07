@@ -1,5 +1,5 @@
 """
-pipeline/text_processor.py — Normalize Vietnamese social-media text for TTS.
+utils/vi/text_processor.py — Normalize Vietnamese social-media text for TTS.
 
 Handles:
   • Teencode abbreviations ("k" → "không", "ib" → "inbox", "cmt" → "comment")
@@ -12,6 +12,7 @@ Handles:
 
 English words mixed in Vietnamese are left as-is.
 """
+
 import re
 from typing import Optional
 
@@ -20,144 +21,136 @@ from typing import Optional
 
 _TEENCODE: dict[str, str] = {
     # ── Social-media terms (keep English — TTS reads fine) ────────────────────
-    "ib"    : "inbox",
-    "cmt"   : "comment",
-    "rep"   : "reply",
-    "sub"   : "subscribe",
-    "fav"   : "favourite",
-    "fl"    : "follow",
-    "unfl"  : "unfollow",
-    "acc"   : "account",
-    "noti"  : "notification",
-    "ot"    : "overtime",
-    "btw"   : "by the way",
-    "tbh"   : "to be honest",
-
+    "ib": "inbox",
+    "cmt": "comment",
+    "rep": "reply",
+    "sub": "subscribe",
+    "fav": "favourite",
+    "fl": "follow",
+    "unfl": "unfollow",
+    "acc": "account",
+    "noti": "notification",
+    "ot": "overtime",
+    "btw": "by the way",
+    "tbh": "to be honest",
     # ── Admin / moderation ────────────────────────────────────────────────────
-    "ad"    : "admin",
-    "mod"   : "mod",
-
+    "ad": "admin",
+    "mod": "mod",
     # ── Affirmation / negation ────────────────────────────────────────────────
-    "k"     : "không",
-    "kh"    : "không",
-    "ko"    : "không",
-    "khg"   : "không",
-    "hok"   : "hong",
-    "dc"    : "được",
-    "đc"    : "được",
-    "dk"    : "được",
-    "r"     : "rồi",
-    "rr"    : "rồi",
-    "oke"   : "oke",
-    "ok"    : "oke",
-    "oce"   : "oke",
-    "okie"  : "oke",
-    "okila" : "oke",
-    "uh"    : "ừ",
-    "uk"    : "ừ",
-    "um"    : "ừm",
-    "uhm"   : "ừm",
-    "z"     : "vậy",
-    "zay"   : "vậy",
-    "òi"    : "rồi",
-    "ồi"    : "rồi",
-
+    "k": "không",
+    "kh": "không",
+    "ko": "không",
+    "khg": "không",
+    "hok": "hong",
+    "dc": "được",
+    "đc": "được",
+    "dk": "được",
+    "r": "rồi",
+    "rr": "rồi",
+    "oke": "oke",
+    "ok": "oke",
+    "oce": "oke",
+    "okie": "oke",
+    "okila": "oke",
+    "uh": "ừ",
+    "uk": "ừ",
+    "um": "ừm",
+    "uhm": "ừm",
+    "z": "vậy",
+    "zay": "vậy",
+    "òi": "rồi",
+    "ồi": "rồi",
     # ── Pronouns ──────────────────────────────────────────────────────────────
-    "mn"    : "mọi người",
-    "mk"    : "mình",
-    "mik"   : "mình",
-    "m"     : "mày",
-    "e"     : "em",
-    "b"     : "bạn",
-    "a"     : "anh",
-    "c"     : "chị",
-    "t"     : "tao",
-    "ng"    : "người",
-    "nyc"   : "người yêu cũ",
-    "ny"    : "người yêu",
-    "gf"    : "bạn gái",
-    "bf"    : "bạn trai",
-    "ck"    : "chồng",
-    "vk"    : "vợ",
-    "ngta"  : "người ta",
-
+    "mn": "mọi người",
+    "mk": "mình",
+    "mik": "mình",
+    "m": "mày",
+    "e": "em",
+    "b": "bạn",
+    "a": "anh",
+    "c": "chị",
+    "t": "tao",
+    "ng": "người",
+    "nyc": "người yêu cũ",
+    "ny": "người yêu",
+    "gf": "bạn gái",
+    "bf": "bạn trai",
+    "ck": "chồng",
+    "vk": "vợ",
+    "ngta": "người ta",
     # ── Question / particles ──────────────────────────────────────────────────
-    "ák"    : "á",
-    "ah"    : "à",
-    "hả"    : "hả",
-    "hử"    : "hử",
-
+    "ák": "á",
+    "ah": "à",
+    "hả": "hả",
+    "hử": "hử",
     # ── Verbs / adverbs / adjectives ──────────────────────────────────────────
-    "vs"    : "với",
-    "ns"    : "nói",
-    "lm"    : "làm",
-    "bt"    : "biết",
-    "bth"   : "bình thường",
-    "cx"    : "cũng",
-    "v"     : "vậy",
-    "ntn"   : "như thế nào",
-    "pk"    : "phải không",
-    "trc"   : "trước",
-    "tg"    : "thời gian",
-    "nv"    : "nhân viên",
-    "sp"    : "sản phẩm",
-    "đt"    : "điện thoại",
-    "ks"    : "khách sạn",
-    "bh"    : "bây giờ",
-    "h"     : "giờ",
-    "sg"    : "Sài Gòn",
-    "hn"    : "Hà Nội",
-    "đn"    : "Đà Nẵng",
-    "nt"    : "nhắn tin",
-    "onl"   : "online",
-    "off"   : "offline",
-    "nc"    : "nói chuyện",
-    "gđ"    : "gia đình",
-    "xh"    : "xã hội",
-    "mxh"   : "mạng xã hội",
-    "ctv"   : "cộng tác viên",
-    "cty"   : "công ty",
-    "qh"    : "quan hệ",
-    "qhtd"  : "quan hệ tình dục",
-    "ctrai" : "con trai",
-    "cgai"  : "con gái",
-    "mqh"   : "mối quan hệ",
-    "ce"    : "chị em",
-
+    "vs": "với",
+    "ns": "nói",
+    "lm": "làm",
+    "bt": "biết",
+    "bth": "bình thường",
+    "cx": "cũng",
+    "v": "vậy",
+    "ntn": "như thế nào",
+    "pk": "phải không",
+    "trc": "trước",
+    "tg": "thời gian",
+    "nv": "nhân viên",
+    "sp": "sản phẩm",
+    "đt": "điện thoại",
+    "ks": "khách sạn",
+    "bh": "bây giờ",
+    "h": "giờ",
+    "sg": "Sài Gòn",
+    "hn": "Hà Nội",
+    "đn": "Đà Nẵng",
+    "nt": "nhắn tin",
+    "onl": "online",
+    "off": "offline",
+    "nc": "nói chuyện",
+    "gđ": "gia đình",
+    "xh": "xã hội",
+    "mxh": "mạng xã hội",
+    "ctv": "cộng tác viên",
+    "cty": "công ty",
+    "qh": "quan hệ",
+    "qhtd": "quan hệ tình dục",
+    "ctrai": "con trai",
+    "cgai": "con gái",
+    "mqh": "mối quan hệ",
+    "ce": "chị em",
     # ── Expressions / emotions ────────────────────────────────────────────────
-    "tks"   : "cảm ơn",
-    "thks"  : "cảm ơn",
+    "tks": "cảm ơn",
+    "thks": "cảm ơn",
     "thanks": "cảm ơn",
-    "thank" : "cảm ơn",
-    "xloi"  : "xin lỗi",
-    "sorry" : "xin lỗi",
-    "sr"    : "xin lỗi",
-    "sry"   : "xin lỗi",
-    "plz"   : "làm ơn",
-    "pls"   : "làm ơn",
-    "haha"  : "ha ha",
-    "hihi"  : "hi hi",
-    "hehe"  : "hê hê",
-    "huhu"  : "hu hu",
-    "wkwk"  : "ha ha",
-    "lol"   : "ha ha",
-    "lmao"  : "ha ha",
-    "bruh"  : "trời ơi",
-
+    "thank": "cảm ơn",
+    "xloi": "xin lỗi",
+    "sorry": "xin lỗi",
+    "sr": "xin lỗi",
+    "sry": "xin lỗi",
+    "plz": "làm ơn",
+    "pls": "làm ơn",
+    "haha": "ha ha",
+    "hihi": "hi hi",
+    "hehe": "hê hê",
+    "huhu": "hu hu",
+    "wkwk": "ha ha",
+    "lol": "ha ha",
+    "lmao": "ha ha",
+    "bruh": "trời ơi",
     # ── Slang spell-out (đánh vần từng chữ) ───────────────────────────────────
-    "vl"    : "vờ lờ",
-    "vloz"  : "vờ lờ",
-    "vcl"   : "vờ cờ lờ",
-    "vkl"   : "vờ cờ lờ",
-    "clgt"  : "cờ lờ gờ tờ",
-    "đm"    : "đờ mờ",
-    "dm"    : "đờ mờ",
-    "đmm"   : "đờ mờ mờ",
-    "dmm"   : "đờ mờ mờ",
-    "wtf"   : "đờ mờ",
-    "cmn"   : "cờ mờ nờ",
-    "vlon"  : "vờ lờ",
-
+    "vl": "vờ lờ",
+    "vloz": "vờ lờ",
+    "vcl": "vờ cờ lờ",
+    "vkl": "vờ cờ lờ",
+    "clgt": "cờ lờ gờ tờ",
+    "đm": "đờ mờ",
+    "dm": "đờ mờ",
+    "đmm": "đờ mờ mờ",
+    "dmm": "đờ mờ mờ",
+    "wtf": "đờ mờ",
+    "cmn": "cờ mờ nờ",
+    "vlon": "vờ lờ",
     # Miscellaneous
     "ko bh": "không bao giờ",
     "dzay": "vậy",
@@ -166,80 +159,103 @@ _TEENCODE: dict[str, str] = {
     "mọe": "mẹ",
     "nma": "nhưng mà",
     "ngok ngêk": "ngốc nghếch",
-    "ngok ngek": "ngốc nghếch"
+    "ngok ngek": "ngốc nghếch",
 }
 
 # Vietnamese digit words
 _DIGIT_WORDS = [
-    "không", "một", "hai", "ba", "bốn",
-    "năm", "sáu", "bảy", "tám", "chín",
+    "không",
+    "một",
+    "hai",
+    "ba",
+    "bốn",
+    "năm",
+    "sáu",
+    "bảy",
+    "tám",
+    "chín",
 ]
 
 # Vietnamese month names for date reading
 _MONTH_NAMES = [
-    "", "tháng một", "tháng hai", "tháng ba", "tháng tư",
-    "tháng năm", "tháng sáu", "tháng bảy", "tháng tám",
-    "tháng chín", "tháng mười", "tháng mười một", "tháng mười hai",
+    "",
+    "tháng một",
+    "tháng hai",
+    "tháng ba",
+    "tháng tư",
+    "tháng năm",
+    "tháng sáu",
+    "tháng bảy",
+    "tháng tám",
+    "tháng chín",
+    "tháng mười",
+    "tháng mười một",
+    "tháng mười hai",
 ]
 
 # Emoticon patterns — longest matches first!
 _RE_EMOTICONS = re.compile(
-    r"(?::['\"]?\s*\)+)"                         # :))) :'))
-    r"|(?::['\"]?\s*\(+)"                        # :(( :'(
-    r"|(?:=\s*\)+)"                              # =)))
-    r"|(?:;\s*\)+)"                              # ;)))
-    r"|(?:;\s*\(+)"                              # ;((
-    r"|(?::\s*3+)"                               # :333
-    r"|(?:<\s*3+)"                               # <3 <333
-    r"|(?::\s*[vV])"                             # :v :V
-    r"|(?::\s*\|\|)"                             # :||
-    r"|(?:[:;=xX>]\s*[')(\-DPp3OoS*|/\\@#$])"    # western :-) ;( =D xD
-    r"|(?:[')(\-]\s*[:;=])"                      # reversed (: )= );
-    r"|(?:\^[\^_]+\^?)"                          # ^^ ^_^ ^o^
-    r"|(?:[TtQq][\._][TtQq])"                   # T_T Q_Q
-    r"|(?:>[._]<)"                               # >_< >.<
-    r"|(?:-[._]-)"                               # -_- -.-
-    r"|(?:\){2,})"                               # standalone )))
-    r"|(?:\({2,})"                               # standalone (((
-    r"|(?:~+)"                                   # trailing ~~~
+    r"(?::['\"]?\s*\)+)"  # :))) :'))
+    r"|(?::['\"]?\s*\(+)"  # :(( :'(
+    r"|(?:=\s*\)+)"  # =)))
+    r"|(?:;\s*\)+)"  # ;)))
+    r"|(?:;\s*\(+)"  # ;((
+    r"|(?::\s*3+)"  # :333
+    r"|(?:<\s*3+)"  # <3 <333
+    r"|(?::\s*[vV])"  # :v :V
+    r"|(?::\s*\|\|)"  # :||
+    r"|(?:[:;=xX>]\s*[')(\-DPp3OoS*|/\\@#$])"  # western :-) ;( =D xD
+    r"|(?:[')(\-]\s*[:;=])"  # reversed (: )= );
+    r"|(?:\^[\^_]+\^?)"  # ^^ ^_^ ^o^
+    r"|(?:[TtQq][\._][TtQq])"  # T_T Q_Q
+    r"|(?:>[._]<)"  # >_< >.<
+    r"|(?:-[._]-)"  # -_- -.-
+    r"|(?:\){2,})"  # standalone )))
+    r"|(?:\({2,})"  # standalone (((
+    r"|(?:~+)"  # trailing ~~~
 )
 
 # Emoji regex — matches most Unicode emoji
 _RE_EMOJI = re.compile(
     "["
-    "\U0001F600-\U0001F64F"  # emoticons
-    "\U0001F300-\U0001F5FF"  # symbols & pictographs
-    "\U0001F680-\U0001F6FF"  # transport & map
-    "\U0001F1E0-\U0001F1FF"  # flags
-    "\U00002702-\U000027B0"  # dingbats
-    "\U000024C2-\U0001F251"  # enclosed chars
-    "\U0001F900-\U0001F9FF"  # supplemental symbols
-    "\U0001FA00-\U0001FA6F"  # chess symbols
-    "\U0001FA70-\U0001FAFF"  # symbols extended-A
-    "\U00002600-\U000026FF"  # misc symbols
-    "\U0000FE00-\U0000FE0F"  # variation selectors
-    "\U0000200D"             # zero-width joiner
-    "\U0000200B-\U0000200F"  # zero-width space etc.
-    "\U00000023\U0000FE0F?\U000020E3"  # keycaps
-    "]+", flags=re.UNICODE,
+    "\U0001f600-\U0001f64f"  # emoticons
+    "\U0001f300-\U0001f5ff"  # symbols & pictographs
+    "\U0001f680-\U0001f6ff"  # transport & map
+    "\U0001f1e0-\U0001f1ff"  # flags
+    "\U00002702-\U000027b0"  # dingbats
+    "\U000024c2-\U0001f251"  # enclosed chars
+    "\U0001f900-\U0001f9ff"  # supplemental symbols
+    "\U0001fa00-\U0001fa6f"  # chess symbols
+    "\U0001fa70-\U0001faff"  # symbols extended-A
+    "\U00002600-\U000026ff"  # misc symbols
+    "\U0000fe00-\U0000fe0f"  # variation selectors
+    "\U0000200d"  # zero-width joiner
+    "\U0000200b-\U0000200f"  # zero-width space etc.
+    "\U00000023\U0000fe0f?\U000020e3"  # keycaps
+    "]+",
+    flags=re.UNICODE,
 )
 
 # ── Private helpers ───────────────────────────────────────────────────────────
 
+
 def _expand_patterns(text: str) -> str:
     """Expand specific linguistic patterns (ranges, amounts) before deletion operations."""
-    text = re.sub(r'(\d+)\s*~\s*(\d+)', r'\1 tới \2', text)
-    text = re.sub(r'(\d+)\s*tr\b', r'\1 triệu', text, flags=re.IGNORECASE)
-    text = re.sub(r'(\d+)\s*\(\s*tr\s*\)', r'\1 triệu', text, flags=re.IGNORECASE)
+    text = re.sub(r"(\d+)\s*~\s*(\d+)", r"\1 tới \2", text)
+    text = re.sub(r"(\d+)\s*tr\b", r"\1 triệu", text, flags=re.IGNORECASE)
+    text = re.sub(r"(\d+)\s*\(\s*tr\s*\)", r"\1 triệu", text, flags=re.IGNORECASE)
     return text
+
 
 def _remove_emoji(text: str) -> str:
     """Replace all Unicode emoji with a dot."""
     return _RE_EMOJI.sub(".", text)
 
+
 def _remove_emoticons(text: str) -> str:
     """Replace text-based emoticons like :) ;( =)) :3 ^^ T_T with a dot."""
     return _RE_EMOTICONS.sub(".", text)
+
 
 def _expand_dates(text: str) -> str:
     """
@@ -247,6 +263,7 @@ def _expand_dates(text: str) -> str:
       "15/6"       → "ngày mười lăm tháng sáu"
       "28/2/2024"  → "ngày hai mươi tám tháng hai năm 2024"
     """
+
     def _day_word(d: int) -> str:
         if d < 10:
             return _DIGIT_WORDS[d]
@@ -254,7 +271,9 @@ def _expand_dates(text: str) -> str:
             return "mười"
         if d < 20:
             ones = d % 10
-            return "mười " + ("lăm" if ones == 5 else _DIGIT_WORDS[ones] if ones else "")
+            return "mười " + (
+                "lăm" if ones == 5 else _DIGIT_WORDS[ones] if ones else ""
+            )
         tens = d // 10
         ones = d % 10
         result = _DIGIT_WORDS[tens] + " mươi"
@@ -283,42 +302,53 @@ def _expand_dates(text: str) -> str:
         if mo < 1 or mo > 12 or d < 1 or d > 31:
             return m.group()
         day_str = _day_word(d)
-        return f"{day_str} {_MONTH_NAMES[mo]}" if prefix_ngay else f"ngày {day_str} {_MONTH_NAMES[mo]}"
+        return (
+            f"{day_str} {_MONTH_NAMES[mo]}"
+            if prefix_ngay
+            else f"ngày {day_str} {_MONTH_NAMES[mo]}"
+        )
 
     # dd/mm/yyyy first (longer match), optionally preceded by "ngày"
     text = re.sub(
         r"(?:(?P<pre_f>ngày)\s+)?\b(?P<d_f>\d{1,2})/(?P<mo_f>\d{1,2})/(?P<y_f>\d{4})\b",
-        _replace_full, text,
+        _replace_full,
+        text,
     )
     # dd/mm
     text = re.sub(
         r"(?:(?P<pre_s>ngày)\s+)?\b(?P<d_s>\d{1,2})/(?P<mo_s>\d{1,2})\b",
-        _replace_short, text,
+        _replace_short,
+        text,
     )
     return text
 
+
 def _expand_numbers(text: str) -> str:
     """Replace standalone single digits (0–9) with Vietnamese words."""
+
     def _sub(m: re.Match) -> str:
         n = int(m.group())
         return _DIGIT_WORDS[n] if n < len(_DIGIT_WORDS) else m.group()
+
     return re.sub(r"\b(\d)\b", _sub, text)
+
 
 def _expand_teencode(text: str) -> str:
     """Replace known abbreviations, longest match first, word-boundary aware."""
-    text = text.lower()
-
     for abbr, full in sorted(_TEENCODE.items(), key=lambda x: -len(x[0])):
         pattern = r"(?<!\w)" + re.escape(abbr) + r"(?!\w)"
-        text = re.sub(pattern, full, text)
+        text = re.sub(pattern, full, text, flags=re.IGNORECASE)
     return text
+
 
 def _clean(text: str) -> str:
     """Collapse newlines and multiple spaces into a single space, and strip."""
-    text = text.replace('\n', ' ').replace('\r', ' ')
+    text = text.replace("\n", " ").replace("\r", " ")
     return re.sub(r"\s{2,}", " ", text).strip()
 
+
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def normalize_for_tts(text: Optional[str]) -> str:
     """
@@ -341,7 +371,7 @@ def normalize_for_tts(text: Optional[str]) -> str:
     text = _remove_emoji(text)
     text = _remove_emoticons(text)
     # Collapse multiple dots (and spaces between them) into a single dot
-    text = re.sub(r'(?:\s*\.){2,}', '.', text)
+    text = re.sub(r"(?:\s*\.){2,}", ".", text)
     text = _expand_dates(text)
     text = _expand_teencode(text)
     text = _expand_numbers(text)

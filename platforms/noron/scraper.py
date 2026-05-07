@@ -1,17 +1,17 @@
 import os
 import time
 import re
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import load_cookies
+from utils.scrape_helpers import intercept_route
 
 
 SEL_ANSWER_CARD = '[class*="styles_container_"][class*="nr-card"]'
 
 
 class NoronScraper:
-
     def __init__(
         self,
         headless: bool = False,
@@ -40,12 +40,9 @@ class NoronScraper:
         self.min_upvotes = min_upvotes
         self.min_sub_likes = min_sub_likes
 
-    def _intercept_route(self, route):
-        blocked = ["font"] if self.fetch_media else ["font", "image", "media"]
-        route.abort() if route.request.resource_type in blocked else route.continue_()
-
     def _extract_js(self) -> str:
-        return '''() => {
+        return (
+            """() => {
             const result = { answers: [], mainPost: {} };
             // ── Helper: parse "12 Cảm ơn" → 12 ──────────────────────────────
             function parseMetric(btnText, keyword) {
@@ -180,7 +177,9 @@ class NoronScraper:
                     replyCount += parseMetric(t, "Bình luận");
                 });
                 // Media
-                const media = ''' + ('"true"' if self.fetch_media else '"false"') + ''' === "true"
+                const media = """
+            + ('"true"' if self.fetch_media else '"false"')
+            + """ === "true"
                     ? extractMedia(card) : [];
                 // Sub-replies
                 const subReplies = [];
@@ -218,7 +217,8 @@ class NoronScraper:
                 });
             });
             return result;
-        }'''
+        }"""
+        )
 
     def _scroll_for_answers(self, page, max_scrolls: int) -> None:
         last_count = page.locator(SEL_ANSWER_CARD).count()
@@ -250,22 +250,27 @@ class NoronScraper:
             except Exception:
                 pass
         if clicked:
-            ConsoleFormatter.print_colored(f"  Expanded {clicked} comment sections.", "CYAN")
+            ConsoleFormatter.print_colored(
+                f"  Expanded {clicked} comment sections.", "CYAN"
+            )
             time.sleep(1.5)
 
     def scrape_post(self, url: str) -> Optional[Dict[str, Any]]:
         _redirected = False
         with sync_playwright() as p:
             browser = p.chromium.launch(
-                headless=self.headless, slow_mo=self.slow_mo,
-                args=["--disable-blink-features=AutomationControlled"]
+                headless=self.headless,
+                slow_mo=self.slow_mo,
+                args=["--disable-blink-features=AutomationControlled"],
             )
             context = browser.new_context(
                 user_agent=self.user_agent,
                 viewport=self.viewport,
                 locale=self.locale,
             )
-            context.route("**/*", self._intercept_route)
+            context.route(
+                "**/*", lambda route: intercept_route(route, self.fetch_media)
+            )
             if self.cookies_file and os.path.exists(self.cookies_file):
                 load_cookies(self.cookies_file, context)
             page = context.new_page()
@@ -276,7 +281,8 @@ class NoronScraper:
             actual_url = page.url
             if post_id not in actual_url:
                 ConsoleFormatter.print_colored(
-                    f"Redirected to {actual_url} — retrying navigation to post...", "YELLOW"
+                    f"Redirected to {actual_url} — retrying navigation to post...",
+                    "YELLOW",
                 )
                 time.sleep(2)
                 page.goto(url, wait_until="load", timeout=self.timeout_ms * 2)
@@ -286,19 +292,19 @@ class NoronScraper:
                     ConsoleFormatter.print_colored(
                         f"Still redirected to {actual_url} — post may require login or be unavailable.\n"
                         "Tip: run `python -m platforms.noron login` to save a session first.",
-                        "RED"
+                        "RED",
                     )
                     _redirected = True
             ConsoleFormatter.print_colored(f"Final URL: {page.url}", "CYAN")
             ConsoleFormatter.print_colored("Waiting for content to load...", "YELLOW")
             try:
                 page.wait_for_selector(
-                    f"{SEL_ANSWER_CARD}, h1",
-                    timeout=self.timeout_ms
+                    f"{SEL_ANSWER_CARD}, h1", timeout=self.timeout_ms
                 )
             except Exception:
                 ConsoleFormatter.print_colored(
-                    "No answer cards found — trying to extract main post only.", "YELLOW"
+                    "No answer cards found — trying to extract main post only.",
+                    "YELLOW",
                 )
             time.sleep(2)
             ConsoleFormatter.print_colored(
@@ -310,7 +316,9 @@ class NoronScraper:
             raw = page.evaluate(self._extract_js())
             browser.close()
         if _redirected:
-            ConsoleFormatter.print_colored("Aborting: could not reach post (persistent redirect).", "RED")
+            ConsoleFormatter.print_colored(
+                "Aborting: could not reach post (persistent redirect).", "RED"
+            )
             return None
         if not raw:
             ConsoleFormatter.print_colored("Could not extract data!", "RED")

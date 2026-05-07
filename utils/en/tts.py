@@ -9,10 +9,12 @@ English-language platforms (Twitter/X, Reddit, etc.).
 
 Configure via each platform's settings.json → tts.pocket_tts section.
 """
+
 import os
 import subprocess
 from typing import Dict, Any, Optional
 
+from utils.console import ConsoleFormatter
 from utils.manifest import save_manifest
 from utils.en.text_processor import normalize_for_tts
 
@@ -21,16 +23,22 @@ from utils.en.text_processor import normalize_for_tts
 _MODEL = None
 _VOICE_STATES: Dict[str, Any] = {}
 
+
 def _get_model(cfg):
     """Lazy-load the Pocket-TTS model (kept in memory between calls)."""
     global _MODEL
     if _MODEL is None:
         from pocket_tts import TTSModel
 
-        print(f"  [pocket-tts] Loading model (temp={cfg.temperature}) …")
+        ConsoleFormatter.print_colored(
+            f"  [pocket-tts] Loading model (temp={cfg.temperature}) …", "CYAN"
+        )
         _MODEL = TTSModel.load_model(temp=cfg.temperature)
-        print(f"  [pocket-tts] Model ready on {_MODEL.device}")
+        ConsoleFormatter.print_colored(
+            f"  [pocket-tts] Model ready on {_MODEL.device}", "GREEN"
+        )
     return _MODEL
+
 
 def _get_voice_state(model, voice: str):
     """Return a (cached) voice state dict for *voice*.
@@ -40,11 +48,15 @@ def _get_voice_state(model, voice: str):
     ``.safetensors`` file.
     """
     if voice not in _VOICE_STATES:
-        print(f"  [pocket-tts] Preparing voice '{voice}' …")
+        ConsoleFormatter.print_colored(
+            f"  [pocket-tts] Preparing voice '{voice}' …", "CYAN"
+        )
         _VOICE_STATES[voice] = model.get_state_for_audio_prompt(voice)
     return _VOICE_STATES[voice]
 
+
 # ── Speed adjustment ─────────────────────────────────────────────────────────
+
 
 def _apply_speed(wav_path: str, speed: float, keep_pitch: bool) -> None:
     """Post-process *wav_path* in-place with ffmpeg ``atempo`` filter."""
@@ -54,27 +66,45 @@ def _apply_speed(wav_path: str, speed: float, keep_pitch: bool) -> None:
     try:
         if keep_pitch:
             subprocess.run(
-                ["ffmpeg", "-y", "-i", wav_path,
-                 "-filter:a", f"atempo={speed}", temp_path],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    wav_path,
+                    "-filter:a",
+                    f"atempo={speed}",
+                    temp_path,
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             os.replace(temp_path, wav_path)
-            print(f"         [speed] x{speed} applied (pitch preserved)")
+            ConsoleFormatter.print_colored(
+                f"         [speed] x{speed} applied (pitch preserved)", "GREEN"
+            )
         else:
             from pydub import AudioSegment
 
             sound = AudioSegment.from_file(wav_path)
-            faster = sound._spawn(sound.raw_data, overrides={
-                "frame_rate": int(sound.frame_rate * speed),
-            }).set_frame_rate(sound.frame_rate)
+            faster = sound._spawn(
+                sound.raw_data,
+                overrides={
+                    "frame_rate": int(sound.frame_rate * speed),
+                },
+            ).set_frame_rate(sound.frame_rate)
             faster.export(wav_path, format="wav")
-            print(f"         [speed] x{speed} applied (pitch shifted)")
+            ConsoleFormatter.print_colored(
+                f"         [speed] x{speed} applied (pitch shifted)", "GREEN"
+            )
     except Exception as exc:
-        print(f"         [speed] FAILED: {exc}")
+        ConsoleFormatter.print_colored(f"         [speed] FAILED: {exc}", "RED")
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
+
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def generate_audio_en(
     manifest: Dict[str, Any],
@@ -107,7 +137,7 @@ def generate_audio_en(
     model = _get_model(cfg)
     voice_state = _get_voice_state(model, voice)
 
-    print(f"\n  [tts] pocket-tts, voice={voice}")
+    ConsoleFormatter.print_colored(f"\n  [tts] pocket-tts, voice={voice}", "CYAN")
 
     for key, entry in manifest.items():
         raw_text = (entry.get("text") or "").strip()
@@ -122,10 +152,16 @@ def generate_audio_en(
         audio_file = f"{stem}.wav"
         audio_path = os.path.join(out_dir, audio_file)
 
-        print(f"  [tts] {key:12s} → {audio_file}")
+        ConsoleFormatter.print_colored(f"  [tts] {key:12s} → {audio_file}", "CYAN")
         if normalize:
-            print(f"         original : {raw_text[:60]}{'…' if len(raw_text) > 60 else ''}")
-            print(f"         tts_text : {tts_text[:60]}{'…' if len(tts_text) > 60 else ''}")
+            ConsoleFormatter.print_colored(
+                f"         original : {raw_text[:60]}{'…' if len(raw_text) > 60 else ''}",
+                "YELLOW",
+            )
+            ConsoleFormatter.print_colored(
+                f"         tts_text : {tts_text[:60]}{'…' if len(tts_text) > 60 else ''}",
+                "YELLOW",
+            )
 
         try:
             audio = model.generate_audio(voice_state, tts_text)
@@ -133,7 +169,7 @@ def generate_audio_en(
             _apply_speed(audio_path, cfg.speed, cfg.keep_pitch)
             entry["audio"] = audio_file
         except Exception as exc:
-            print(f"  [tts] FAIL {key}: {exc}")
+            ConsoleFormatter.print_colored(f"  [tts] FAIL {key}: {exc}", "RED")
 
     save_manifest(manifest, out_dir)
     return manifest

@@ -1,8 +1,10 @@
 import os
 import json
 from typing import Dict, Any, List, Optional
-from pathlib import Path
+
 MANIFEST_FILENAME = "manifest.json"
+
+
 def build_manifest(
     thread_post: Dict[str, Any],
     filtered_replies: List[Dict],
@@ -18,6 +20,7 @@ def build_manifest(
             "text": post.get("text", ""),
             "audio": None,
         }
+
     manifest: Dict[str, Any] = {}
     entry = _entry("main", thread_post)
     if entry:
@@ -34,12 +37,16 @@ def build_manifest(
                 manifest[sub_key] = entry
     save_manifest(manifest, out_dir)
     return manifest
+
+
 def save_manifest(manifest: Dict[str, Any], out_dir: str) -> str:
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, MANIFEST_FILENAME)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     return path
+
+
 def load_manifest(out_dir: str) -> Optional[Dict[str, Any]]:
     path = os.path.join(out_dir, MANIFEST_FILENAME)
     if not os.path.exists(path):

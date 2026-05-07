@@ -1,3 +1,10 @@
+"""
+utils/noron/image.py — Screenshot cropping for Noron.vn posts.
+
+Crops the top navigation/header bar from Noron screenshots using
+saturation-based detection.
+"""
+
 import os
 import concurrent.futures
 from typing import Dict, List, Tuple
@@ -16,11 +23,12 @@ WHITE_THRESH: int = 240
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
+
 def _detect_header_bottom(img: np.ndarray) -> int:
     scan = img[:HEADER_SCAN_ROWS]
-    n_rows = scan.shape[0]     
-    hsv  = cv2.cvtColor(scan, cv2.COLOR_BGR2HSV)
-    sat  = hsv[:, :, 1]         
+    n_rows = scan.shape[0]
+    hsv = cv2.cvtColor(scan, cv2.COLOR_BGR2HSV)
+    sat = hsv[:, :, 1]
 
     last_header_row = -1
     for y in range(n_rows):
@@ -44,7 +52,7 @@ def _detect_header_bottom(img: np.ndarray) -> int:
 
 
 def _process_single(img_path: str, crop_debug: bool) -> List[str]:
-    """Crop header, then split if too tall. Returns final output paths."""
+    """Crop header and return the processed image path."""
     img = cv2.imread(img_path)
     if img is None:
         return []
@@ -65,6 +73,7 @@ def _process_single(img_path: str, crop_debug: bool) -> List[str]:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def crop_screenshots(
     paths: Dict[str, str],

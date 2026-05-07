@@ -40,7 +40,7 @@ python -m platforms.twitter scrape "URL" -l 200 --voice marius --headless
 **Main Flags:**
 
 | Flag | Description | Default |
-|------|--------|----------|
+|------|-------------|---------|
 | `-l / --min-likes` | Filter replies by like count | `settings.json` |
 | `-sl / --min-sub-likes` | Filter sub-replies | `settings.json` |
 | `-s / --screenshot` | Capture screenshots | `settings.json` |
@@ -48,6 +48,10 @@ python -m platforms.twitter scrape "URL" -l 200 --voice marius --headless
 | `-v / --video` | Create video *(implies -t -s)* | `settings.json` |
 | `--voice` | Voice: `alba`, `marius`, `fantine` ... or `.wav` path | `alba` |
 | `--headless` | Run browser in headless mode | off |
+
+---
+
+> **Note:** All platforms support the global flags `-s / --screenshot`, `-t / --tts`, `-v / --video`, and `--headless`. Only platform-specific extras are listed below.
 
 ---
 
@@ -61,7 +65,7 @@ python -m platforms.threads scrape "https://www.threads.com/@user/post/ID" -v
 **Additional Flags:**
 
 | Flag | Description |
-|------|--------|
+|------|-------------|
 | `--provider` | TTS: `edge-tts` or `vieneu` |
 | `--voice` | Voice override |
 
@@ -77,9 +81,8 @@ python -m platforms.tumblr scrape "https://user.tumblr.com/post/ID" -v
 **Additional Flags:**
 
 | Flag | Description |
-|------|--------|
+|------|-------------|
 | `-l / --min-notes` | Filter notes by interaction count |
-| `--provider` | TTS: `edge-tts` or `vieneu` |
 | `--voice` | Voice override |
 
 ---
@@ -97,7 +100,7 @@ python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
 **Additional Flags:**
 
 | Flag | Description |
-|------|--------|
+|------|-------------|
 | `-l / --min-upvotes` | Filter answers by upvotes |
 | `--provider` | TTS: `edge-tts` or `vieneu` |
 
@@ -116,7 +119,7 @@ social-content-generator/
 ├── utils/
 │   ├── video.py               # FFmpeg engine (lineage-stack layout, shared)
 │   ├── manifest.py            # image ↔ text ↔ audio map
-│   ├── storage.py             # artifact dir & JSON I/O (local + S3)
+│   ├── storage.py             # artifact dir & JSON I/O
 │   ├── pipeline_runner.py     # shared 5-step pipeline orchestrator
 │   ├── config_loader.py       # settings.json loader (shared)
 │   ├── screenshot_base.py     # shared Playwright helpers
@@ -134,7 +137,7 @@ social-content-generator/
 │   └── noron_cookies.json
 │
 ├── assets/backgrounds/        # background videos (categorized by name)
-└── artifacts/                 # scrape results, default local (S3 supported)
+└── artifacts/                 # scrape results, local only
 ```
 
 ---
@@ -156,9 +159,9 @@ artifacts/<platform>/<account>_<post_id>/
 
 Each platform has a `platforms/<name>/config/settings.json` file. Common parameters:
 
-```jsonc
+```json
 {
-  "output": { "artifacts_dir": "artifacts/twitter" },   // or "s3://bucket/path"
+  "output": { "artifacts_dir": "artifacts/twitter" },
   "filter": { "min_likes": 100, "min_sub_likes": 0 },
   "screenshot": { "enabled": true, "crop_images": true },
   "tts": { "enabled": true },

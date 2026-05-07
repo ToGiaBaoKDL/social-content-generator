@@ -4,6 +4,7 @@ utils/twitter/screenshot.py — Playwright screenshot for Twitter/X posts.
 Navigates to each tweet's URL and captures the focal article block,
 hiding sticky UI chrome (header, TopNavBar, BottomBar) before capture.
 """
+
 import os
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
@@ -12,10 +13,10 @@ from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import build_jobs, load_cookies
 
-BASE_URL       = "https://x.com"
+BASE_URL = "https://x.com"
 BLOCK_SELECTOR = 'article[data-testid="tweet"]'
 
-_HIDE_CHROME_JS = '''() => {
+_HIDE_CHROME_JS = """() => {
     const hide = s => { const el = document.querySelector(s); if (el) el.style.display = "none"; };
     hide('header[role="banner"]');
     hide('[data-testid="BottomBar"]');
@@ -24,9 +25,10 @@ _HIDE_CHROME_JS = '''() => {
         const s = window.getComputedStyle(el);
         if (s.position === "sticky" || s.position === "fixed") el.style.display = "none";
     });
-}'''
+}"""
 
 # ── Private capture ───────────────────────────────────────────────────────────
+
 
 def _capture(page, url: str, path: str, timeout_ms: int) -> bool:
     """Navigate to *url* and screenshot the focal tweet block."""
@@ -34,13 +36,13 @@ def _capture(page, url: str, path: str, timeout_ms: int) -> bool:
         post_path = urlparse(url).path
         page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
         page.wait_for_selector(BLOCK_SELECTOR, timeout=timeout_ms)
-        page.wait_for_timeout(1500)          # let Twitter fully render
+        page.wait_for_timeout(1500)  # let Twitter fully render
         blocks = page.locator(BLOCK_SELECTOR)
         target = None
         for i in range(blocks.count()):
             block = blocks.nth(i)
             if block.locator(f'a[href="{post_path}"]').count() > 0:
-                target = block              # last match wins (focal tweet below context)
+                target = block  # last match wins (focal tweet below context)
         page.evaluate(_HIDE_CHROME_JS)
         (target or blocks.first).screenshot(path=path)
         return True
@@ -48,7 +50,9 @@ def _capture(page, url: str, path: str, timeout_ms: int) -> bool:
         ConsoleFormatter.print_colored(f"  [ss] FAIL {url}: {exc}", "RED")
         return False
 
+
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def screenshot_thread(
     *,
@@ -69,12 +73,15 @@ def screenshot_thread(
     with sync_playwright() as pw:
         try:
             browser = pw.chromium.launch(
-                headless=headless, slow_mo=slow_mo, channel="chrome",
+                headless=headless,
+                slow_mo=slow_mo,
+                channel="chrome",
                 args=["--disable-blink-features=AutomationControlled"],
             )
         except Exception:
             browser = pw.chromium.launch(
-                headless=headless, slow_mo=slow_mo,
+                headless=headless,
+                slow_mo=slow_mo,
                 args=["--disable-blink-features=AutomationControlled"],
             )
         ctx = browser.new_context(
@@ -84,9 +91,13 @@ def screenshot_thread(
         load_cookies(cookies_file, ctx)
         page = ctx.new_page()
 
-        for url, path, key in build_jobs(thread_url, filtered_replies, out_dir, BASE_URL):
+        for url, path, key in build_jobs(
+            thread_url, filtered_replies, out_dir, BASE_URL
+        ):
             if _capture(page, url, path, timeout_ms):
-                ConsoleFormatter.print_colored(f"  [ss] {key} → {os.path.basename(path)}", "GREEN")
+                ConsoleFormatter.print_colored(
+                    f"  [ss] {key} → {os.path.basename(path)}", "GREEN"
+                )
                 result[key] = path
 
         browser.close()

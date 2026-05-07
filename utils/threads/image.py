@@ -5,6 +5,7 @@ Uses HoughLinesP to detect the horizontal separator line above the
 action-button row (Like / Reply / Repost / Share / …).
 Runs in parallel via ThreadPoolExecutor for speed.
 """
+
 import os
 import cv2
 import numpy as np
@@ -16,24 +17,27 @@ from utils.console import ConsoleFormatter
 
 # ── Core algorithm ────────────────────────────────────────────────────────────
 
+
 def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None]:
     """Locate the lowest significant horizontal line and return (crop_y, debug_img)."""
-    gray  = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     edges = cv2.Canny(gray, 50, 150, apertureSize=3)
     lines = cv2.HoughLinesP(
-        edges, 1, np.pi / 180,
+        edges,
+        1,
+        np.pi / 180,
         threshold=100,
         minLineLength=img.shape[1] * 0.5,
         maxLineGap=10,
     )
 
-    crop_y    = 0
+    crop_y = 0
     debug_img = img.copy() if debug else None
 
     if lines is not None:
         for line in lines:
             x1, y1, x2, y2 = line[0]
-            if abs(y1 - y2) <= 2:            # nearly perfectly horizontal
+            if abs(y1 - y2) <= 2:  # nearly perfectly horizontal
                 if debug and debug_img is not None:
                     cv2.line(debug_img, (x1, y1), (x2, y2), (0, 0, 255), 2)
                 # Pick the *lowest* line that isn't at the very bottom margin
@@ -41,7 +45,7 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None
                     crop_y = y1
 
     if crop_y == 0:
-        crop_y = img.shape[0]   # fallback: keep whole image
+        crop_y = img.shape[0]  # fallback: keep whole image
 
     if debug and debug_img is not None:
         cv2.line(debug_img, (0, crop_y), (img.shape[1], crop_y), (0, 255, 0), 2)
@@ -50,6 +54,7 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def crop_screenshots(
     paths: Dict[str, str],

@@ -6,6 +6,8 @@ import cv2
 from pathlib import Path
 from typing import Dict, Any, List, Tuple
 from utils.console import ConsoleFormatter
+
+
 def get_lineage(key: str) -> List[str]:
     if key == "main":
         return ["main"]
@@ -13,19 +15,29 @@ def get_lineage(key: str) -> List[str]:
         parent = key.split("_sub_")[0]
         return ["main", parent, key]
     return ["main", key]
+
+
 def _get_audio_duration(path: str) -> float:
     cmd = [
-        "ffprobe", "-v", "error",
-        "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1",
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
         path,
     ]
     return float(subprocess.check_output(cmd).decode().strip())
-def _resolve_bg_path(bg_path: str, calling_file: str) -> str:
+
+
+def _resolve_bg_path(bg_path: str) -> str:
     if os.path.isabs(bg_path):
         return bg_path
     project_root = Path(__file__).resolve().parents[1]
     return str(project_root / bg_path)
+
+
 def _pick_background(bg_path: str) -> str:
     if os.path.isdir(bg_path):
         vids = glob.glob(os.path.join(bg_path, "*.mp4"))
@@ -39,16 +51,33 @@ def _pick_background(bg_path: str) -> str:
     if not os.path.exists(bg_path):
         raise FileNotFoundError(f"Background video not found: {bg_path}")
     return bg_path
+
+
 def _has_audio_stream(path: str) -> bool:
     try:
-        out = subprocess.check_output([
-            "ffprobe", "-v", "error", "-select_streams", "a",
-            "-show_entries", "stream=codec_name",
-            "-of", "default=noprint_wrappers=1:nokey=1", path,
-        ]).decode().strip()
+        out = (
+            subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "a",
+                    "-show_entries",
+                    "stream=codec_name",
+                    "-of",
+                    "default=noprint_wrappers=1:nokey=1",
+                    path,
+                ]
+            )
+            .decode()
+            .strip()
+        )
         return len(out) > 0
     except Exception:
         return False
+
+
 def build_timeline(
     manifest: Dict[str, Any],
     out_dir: str,
@@ -78,46 +107,56 @@ def build_timeline(
                 if os.path.exists(img_path):
                     img = cv2.imread(img_path)
                     if img is not None:
-                        lineage_imgs.append({
-                            "path": img_path,
-                            "h": img.shape[0],
-                            "w": img.shape[1],
-                        })
+                        lineage_imgs.append(
+                            {
+                                "path": img_path,
+                                "h": img.shape[0],
+                                "w": img.shape[1],
+                            }
+                        )
         if not lineage_imgs:
             continue
         current_gap = gap
+        scaled_imgs = []
         for img_obj in lineage_imgs:
             scale = target_w / img_obj["w"]
-            img_obj["scaled_w"] = target_w
-            img_obj["scaled_h"] = img_obj["h"] * scale
-        total_h = (
-            sum(c["scaled_h"] for c in lineage_imgs)
-            + current_gap * max(0, len(lineage_imgs) - 1)
+            scaled_imgs.append(
+                {
+                    "path": img_obj["path"],
+                    "scaled_w": target_w,
+                    "scaled_h": img_obj["h"] * scale,
+                }
+            )
+        total_h = sum(c["scaled_h"] for c in scaled_imgs) + current_gap * max(
+            0, len(scaled_imgs) - 1
         )
         if total_h > max_allowed_h:
             sf = max_allowed_h / total_h
-            for img_obj in lineage_imgs:
-                img_obj["scaled_w"] *= sf
-                img_obj["scaled_h"] *= sf
+            for img in scaled_imgs:
+                img["scaled_w"] *= sf
+                img["scaled_h"] *= sf
             current_gap = int(current_gap * sf)
-            total_h = (
-                sum(c["scaled_h"] for c in lineage_imgs)
-                + current_gap * max(0, len(lineage_imgs) - 1)
+            total_h = sum(c["scaled_h"] for c in scaled_imgs) + current_gap * max(
+                0, len(scaled_imgs) - 1
             )
         current_y = (video_height - total_h) / 2
-        for img_obj in lineage_imgs:
-            img_obj["y"] = int(current_y)
-            img_obj["x"] = int((video_width - img_obj["scaled_w"]) / 2)
-            current_y += img_obj["scaled_h"] + current_gap
-        clips_data.append({
-            "audio": audio_path,
-            "images": lineage_imgs,
-            "start": current_time,
-            "duration": duration,
-            "end": current_time + duration + margin_time,
-        })
+        for img in scaled_imgs:
+            img["y"] = int(current_y)
+            img["x"] = int((video_width - img["scaled_w"]) / 2)
+            current_y += img["scaled_h"] + current_gap
+        clips_data.append(
+            {
+                "audio": audio_path,
+                "images": scaled_imgs,
+                "start": current_time,
+                "duration": duration,
+                "end": current_time + duration + margin_time,
+            }
+        )
         current_time += duration + margin_time
     return clips_data, current_time
+
+
 def generate_video_ffmpeg(
     manifest: Dict[str, Any],
     out_dir: str,
@@ -126,9 +165,8 @@ def generate_video_ffmpeg(
     video_height: int,
     bg_volume: float = 0.1,
     margin_time: float = 0.0,
-    calling_file: str = __file__,
 ) -> str:
-    bg_path = _pick_background(_resolve_bg_path(bg_path_raw, calling_file))
+    bg_path = _pick_background(_resolve_bg_path(bg_path_raw))
     out_file = os.path.join(out_dir, "final_video.mp4")
     ConsoleFormatter.print_colored(
         f"\n[video] Generating vertical video → {out_file}", "CYAN", bold=True
@@ -159,11 +197,13 @@ def generate_video_ffmpeg(
         else:
             voice_inputs.append(f"[{input_idx}:a]")
         input_idx += 1
+    img_idx_map: Dict[str, int] = {}
     for clip in clips_data:
         for img in clip["images"]:
-            if "idx" not in img:
-                inputs.extend(["-i", img["path"]])
-                img["idx"] = input_idx
+            path = img["path"]
+            if path not in img_idx_map:
+                inputs.extend(["-i", path])
+                img_idx_map[path] = input_idx
                 input_idx += 1
     if voice_inputs:
         concat = "".join(voice_inputs) + f"concat=n={len(voice_inputs)}:v=0:a=1"
@@ -176,7 +216,8 @@ def generate_video_ffmpeg(
     for oi, clip in enumerate(clips_data):
         for ii, img in enumerate(clip["images"]):
             sw, sh = int(img["scaled_w"]), int(img["scaled_h"])
-            x, y, idx = int(img["x"]), int(img["y"]), img["idx"]
+            x, y = int(img["x"]), int(img["y"])
+            idx = img_idx_map[img["path"]]
             tag = f"img_sc_{oi}_{ii}"
             vtag = f"v_{oi}_{ii}"
             fc.append(f"[{idx}:v]scale={sw}:{sh}[{tag}];")
@@ -186,16 +227,31 @@ def generate_video_ffmpeg(
             )
             last_vid = vtag
     filter_str = "".join(fc).rstrip(";")
-    cmd = ["ffmpeg", "-y", "-v", "warning"] + inputs + [
-        "-filter_complex", filter_str,
-        "-map", f"[{last_vid}]",
-    ]
+    cmd = (
+        ["ffmpeg", "-y", "-v", "warning"]
+        + inputs
+        + [
+            "-filter_complex",
+            filter_str,
+            "-map",
+            f"[{last_vid}]",
+        ]
+    )
     if voice_inputs or has_bg_audio:
         cmd += ["-map", "[a_out]" if voice_inputs else "[bg_a]"]
     cmd += [
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-        "-c:a", "aac", "-b:a", "128k",
-        "-t", str(total_duration),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "28",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-t",
+        str(total_duration),
         out_file,
     ]
     try:

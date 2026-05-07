@@ -8,8 +8,7 @@
             "width": 1280,
             "height": 800
         },
-        "locale": "vi-VN",
-        "min_upvotes": 0
+        "locale": "vi-VN"
     },
     "screenshot": {
         "enabled": true,

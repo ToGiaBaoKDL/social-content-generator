@@ -1,3 +1,4 @@
+import copy
 import time
 import typer
 from dataclasses import dataclass, field
@@ -5,6 +6,8 @@ from typing import Any, Callable, Dict, List, Optional
 from utils.console import ConsoleFormatter
 from utils.display import print_post, print_replies
 from utils.manifest import build_manifest
+
+
 @dataclass
 class PipelineConfig:
     settings: Any
@@ -17,9 +20,11 @@ class PipelineConfig:
     save_post_fn: Optional[Callable] = None
     project_root: str = ""
     tts_extra: Dict[str, Any] = field(default_factory=dict)
-def run_pipeline( 
+
+
+def run_pipeline(
     *,
-    scraper_fn: Callable,                                              
+    scraper_fn: Callable,
     url: str,
     cfg: PipelineConfig,
     screenshot: bool = True,
@@ -30,7 +35,7 @@ def run_pipeline(
     crop_debug: bool = False,
     cookies: Optional[str] = None,
     headless: bool = False,
-    platform_name: str = "",      
+    platform_name: str = "",
 ) -> None:
     if video:
         tts = True
@@ -45,7 +50,8 @@ def run_pipeline(
         ConsoleFormatter.print_colored("Could not extract data!", "RED", bold=True)
         raise typer.Exit(code=1)
     tp = data["thread_post"]
-    filtered: List[Dict] = tp.get("replies", [])
+    # Work on a deep copy so we don't mutate the raw scrape data
+    filtered: List[Dict] = copy.deepcopy(tp.get("replies", []))
     max_subs = settings.video.max_sub_replies
     for r in filtered:
         if "replies" in r and len(r["replies"]) > max_subs:
@@ -66,17 +72,19 @@ def run_pipeline(
         return
     if not filtered:
         ConsoleFormatter.print_colored(
-            "No replies passed threshold — skipping screenshot.", "YELLOW"
+            "No replies passed threshold — screenshotting main post only.", "YELLOW"
         )
-        return
-    ConsoleFormatter.print_colored(
-        f"\nScreenshotting {len(filtered)} replies → {out_dir}/", "YELLOW", bold=True
-    )
+    else:
+        ConsoleFormatter.print_colored(
+            f"\nScreenshotting {len(filtered)} replies → {out_dir}/",
+            "YELLOW",
+            bold=True,
+        )
     ss_start = time.time()
     paths = cfg.screenshot_fn(
         thread_url=url,
         filtered_replies=filtered,
-        thread_post=tp,                                                                
+        thread_post=tp,
         out_dir=out_dir,
         cookies_file=cookies,
         headless=headless,
@@ -95,7 +103,8 @@ def run_pipeline(
     if tts and cfg.tts_fn:
         ConsoleFormatter.print_colored(
             f"\nGenerating audio ({len(manifest)} entries, normalize=True)…",
-            "YELLOW", bold=True,
+            "YELLOW",
+            bold=True,
         )
         tts_start = time.time()
         cfg.tts_fn(manifest, out_dir, voice=voice, normalize=True, **cfg.tts_extra)
@@ -106,7 +115,9 @@ def run_pipeline(
         vid_start = time.time()
         cfg.video_fn(manifest, out_dir)
         vid_time = time.time() - vid_start
-        ConsoleFormatter.print_colored(f"-> Video rendering finished in {vid_time:.2f}s", "CYAN")
+        ConsoleFormatter.print_colored(
+            f"-> Video rendering finished in {vid_time:.2f}s", "CYAN"
+        )
     total_time = time.time() - start_time
     ConsoleFormatter.print_colored(
         f"\n== Pipeline complete in {total_time:.2f}s ==", "HEADER", bold=True

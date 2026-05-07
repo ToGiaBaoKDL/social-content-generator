@@ -5,10 +5,10 @@ from typing import Dict
 from utils.config_loader import load_settings
 
 _SETTINGS_FILE = Path(__file__).parent / "settings.json"
-BASE_DIR = Path(__file__).parent.parent
 PROJECT_ROOT = Path(__file__).parents[3]
 
 # ── Typed setting groups ──────────────────────────────────────────────────────
+
 
 @dataclass
 class ScraperSettings:
@@ -28,23 +28,30 @@ class ScraperSettings:
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/120.0.0.0 Safari/537.36"
     )
-    viewport: Dict[str, int] = field(default_factory=lambda: {"width": 1280, "height": 800})
+    viewport: Dict[str, int] = field(
+        default_factory=lambda: {"width": 1280, "height": 800}
+    )
     locale: str = "vi-VN"
+
 
 @dataclass
 class ScreenshotSettings:
     enabled: bool = True
     timeout_ms: int = 15_000
     slow_mo: int = 800
-    viewport: Dict[str, int] = field(default_factory=lambda: {"width": 600, "height": 900})
+    viewport: Dict[str, int] = field(
+        default_factory=lambda: {"width": 600, "height": 900}
+    )
     device_scale_factor: int = 2
     crop_images: bool = True
     crop_debug: bool = False
+
 
 @dataclass
 class TtsEdgeSettings:
     voice: str = "vi-VN-HoaiMyNeural"
     speed: float = 1.2
+
 
 @dataclass
 class TtsVieneuSettings:
@@ -63,12 +70,14 @@ class TtsVieneuSettings:
     speed: float = 1.5
     keep_pitch: bool = True
 
+
 @dataclass
 class TtsSettings:
     enabled: bool = True
     active_provider: str = "vieneu"
     edge_tts: TtsEdgeSettings = field(default_factory=TtsEdgeSettings)
     vieneu: TtsVieneuSettings = field(default_factory=TtsVieneuSettings)
+
 
 @dataclass
 class VideoSettings:
@@ -81,10 +90,12 @@ class VideoSettings:
     max_sub_replies: int = 1
     margin_time: float = 0.3
 
+
 @dataclass
 class FilterSettings:
     min_likes: int = 100
     min_sub_likes: int = 0
+
 
 @dataclass
 class OutputSettings:
@@ -92,15 +103,19 @@ class OutputSettings:
     manifest_filename: str = "manifest.json"
     artifacts_dir: str = "artifacts/threads"
 
+
 @dataclass
 class Settings:
-    credentials_file: Path = field(default_factory=lambda: PROJECT_ROOT / "credentials" / "threads_cookies.json")
+    credentials_file: Path = field(
+        default_factory=lambda: PROJECT_ROOT / "credentials" / "threads_cookies.json"
+    )
     output: OutputSettings = field(default_factory=OutputSettings)
     scraper: ScraperSettings = field(default_factory=ScraperSettings)
     filter: FilterSettings = field(default_factory=FilterSettings)
     screenshot: ScreenshotSettings = field(default_factory=ScreenshotSettings)
     tts: TtsSettings = field(default_factory=TtsSettings)
     video: VideoSettings = field(default_factory=VideoSettings)
+
 
 # ── Module-level singleton ────────────────────────────────────────────────────
 

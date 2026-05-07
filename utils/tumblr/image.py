@@ -4,6 +4,7 @@ utils/tumblr/image.py — Screenshot cropping for Tumblr posts.
 Tumblr posts have a clean card layout. We crop out the bottom action bar
 (reblog/like buttons) using horizontal separator detection.
 """
+
 import os
 import cv2
 import numpy as np
@@ -15,26 +16,27 @@ from utils.console import ConsoleFormatter
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 _ACTION_REGION_FRAC = 0.95
-_CONTENT_TOP_FRAC   = 0.20
+_CONTENT_TOP_FRAC = 0.20
 
 
 # ── Core algorithm ────────────────────────────────────────────────────────────
 
-def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple:
+
+def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple[int, np.ndarray | None]:
     h, w = img.shape[:2]
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
     mid_x0, mid_x1 = int(w * 0.2), int(w * 0.8)
     middle = gray[:, mid_x0:mid_x1]
 
-    stds  = np.std(middle,  axis=1)
+    stds = np.std(middle, axis=1)
     means = np.mean(middle, axis=1)
 
     debug_img = img.copy() if debug else None
-    crop_y    = 0
+    crop_y = 0
 
     bottom = int(h * _ACTION_REGION_FRAC)
-    top    = int(h * _CONTENT_TOP_FRAC)
+    top = int(h * _CONTENT_TOP_FRAC)
 
     for y in range(bottom, top, -1):
         if stds[y] < 3.0 and 220 <= means[y] <= 255:
@@ -51,6 +53,7 @@ def _detect_crop_y(img: np.ndarray, debug: bool) -> tuple:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def crop_screenshots(
     paths: Dict[str, str],

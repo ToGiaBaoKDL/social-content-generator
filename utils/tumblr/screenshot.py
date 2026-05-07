@@ -3,6 +3,7 @@ utils/tumblr/screenshot.py — Playwright screenshot for Tumblr posts.
 
 Navigates to each post URL and captures the main article block.
 """
+
 import os
 import time
 from typing import Dict, List, Optional
@@ -29,10 +30,10 @@ def _dismiss_overlay(page) -> None:
             except Exception:
                 pass
         # Remove overlay via JS as fallback
-        page.evaluate('''() => {
+        page.evaluate("""() => {
             const sel = ['[data-js-target="LoginWall"]', '.t-modal', '#tumblr-modal-shelf'];
             sel.forEach(s => { const el = document.querySelector(s); if (el) el.remove(); });
-        }''')
+        }""")
     except Exception:
         pass
 
@@ -85,7 +86,7 @@ def screenshot_thread(
         # Screenshot main post
         main_path = os.path.join(out_dir, "00_main.png")
         if _capture_main(page, thread_url, main_path, timeout_ms):
-            ConsoleFormatter.print_colored(f"  [ss] main → 00_main.png", "GREEN")
+            ConsoleFormatter.print_colored("  [ss] main → 00_main.png", "GREEN")
             result["main"] = main_path
 
         browser.close()

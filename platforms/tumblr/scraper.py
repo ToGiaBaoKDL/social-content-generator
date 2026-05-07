@@ -5,20 +5,21 @@ from typing import Dict, Any, List, Optional
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import load_cookies
-from utils.scrape_helpers import clean_text
+from utils.scrape_helpers import clean_text, intercept_route
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _strip_at(name: str) -> str:
-    return name.lstrip('@').strip()
+    return name.lstrip("@").strip()
 
 
 def _strip_self_mention(text: str, account: str) -> str:
     """Remove leading '@account ' self-reference Tumblr adds to trail item text."""
     clean_acc = _strip_at(account)
-    pattern = re.compile(r'^@?' + re.escape(clean_acc) + r'\s+', re.IGNORECASE)
-    result = pattern.sub('', text).strip()
+    pattern = re.compile(r"^@?" + re.escape(clean_acc) + r"\s+", re.IGNORECASE)
+    result = pattern.sub("", text).strip()
     return result if result else text
 
 
@@ -110,12 +111,13 @@ _INJECT_NOTES_JS = """
 }
 """
 
-_HARVEST_JS   = "() => window.harvestNotes()"
-_RESULT_JS    = "() => window._tNotes"
+_HARVEST_JS = "() => window.harvestNotes()"
+_RESULT_JS = "() => window._tNotes"
 _HAS_NOTES_JS = "() => !!window._notesEl"
 
 
 # ── Scraper ───────────────────────────────────────────────────────────────────
+
 
 class TumblrScraper:
     def __init__(
@@ -141,31 +143,27 @@ class TumblrScraper:
         min_likes: int = 0,
         min_sub_likes: int = 0,
     ):
-        self.headless           = headless
-        self.timeout_ms         = timeout_ms
-        self.max_scrolls        = max_scrolls
+        self.headless = headless
+        self.timeout_ms = timeout_ms
+        self.max_scrolls = max_scrolls
         self.sub_reply_max_scrolls = sub_reply_max_scrolls
-        self.fetch_media        = fetch_media
-        self.cookies_file       = cookies_file
-        self.slow_mo            = slow_mo
-        self.scroll_step        = scroll_step
-        self.sleep_time         = sleep_time
-        self.sub_scroll_step    = sub_scroll_step
-        self.sub_sleep_time     = sub_sleep_time
-        self.initial_sleep      = initial_sleep
-        self.user_agent         = user_agent
-        self.viewport           = viewport
-        self.locale             = locale
-        self.min_likes          = min_likes
-        self.min_sub_likes      = min_sub_likes
-
-    def _intercept_route(self, route):
-        blocked = ["font"] if self.fetch_media else ["font", "image", "media"]
-        route.abort() if route.request.resource_type in blocked else route.continue_()
+        self.fetch_media = fetch_media
+        self.cookies_file = cookies_file
+        self.slow_mo = slow_mo
+        self.scroll_step = scroll_step
+        self.sleep_time = sleep_time
+        self.sub_scroll_step = sub_scroll_step
+        self.sub_sleep_time = sub_sleep_time
+        self.initial_sleep = initial_sleep
+        self.user_agent = user_agent
+        self.viewport = viewport
+        self.locale = locale
+        self.min_likes = min_likes
+        self.min_sub_likes = min_sub_likes
 
     def _extract_post_js(self) -> str:
         fetch_media_js = "true" if self.fetch_media else "false"
-        script = r'''() => {
+        script = r"""() => {
             function npfToText(blocks) {
                 if (!blocks || !blocks.length) return '';
                 return blocks.map(b => {
@@ -331,7 +329,7 @@ class TumblrScraper:
             trail.reverse();
 
             return { source: 'dom', trail, notes, tags, post_url: window.location.href };
-        }'''
+        }"""
         return script.replace("__FETCH_MEDIA__", fetch_media_js)
 
     def _inject_and_scroll_notes(
@@ -347,7 +345,8 @@ class TumblrScraper:
         has_container = page.evaluate(_HAS_NOTES_JS)
         if not has_container:
             ConsoleFormatter.print_colored(
-                "Notes container [data-testid='notes-root'] not found — skipping notes.", "YELLOW"
+                "Notes container [data-testid='notes-root'] not found — skipping notes.",
+                "YELLOW",
             )
             return []
 
@@ -382,7 +381,9 @@ class TumblrScraper:
                 viewport=self.viewport,
                 locale=self.locale,
             )
-            context.route("**/*", self._intercept_route)
+            context.route(
+                "**/*", lambda route: intercept_route(route, self.fetch_media)
+            )
             if self.cookies_file and os.path.exists(self.cookies_file):
                 load_cookies(self.cookies_file, context)
 
@@ -394,22 +395,13 @@ class TumblrScraper:
             try:
                 page.wait_for_selector("article", timeout=self.timeout_ms)
             except Exception:
-                ConsoleFormatter.print_colored("Could not load page (article not found).", "RED")
+                ConsoleFormatter.print_colored(
+                    "Could not load page (article not found).", "RED"
+                )
                 browser.close()
                 return None
 
             time.sleep(self.initial_sleep)
-
-            # DEBUG AUTH STATE
-            try:
-                login_btn = page.locator('a[href*="/login"], button:has-text("Log in"), button:has-text("Connexion")').first
-                if login_btn.is_visible():
-                    ConsoleFormatter.print_colored("DEBUG WARNING: Page loaded but appears to NOT be logged in (login button visible).", "RED")
-                else:
-                    ConsoleFormatter.print_colored("DEBUG INFO: Page loaded and appears to be heavily logged in.", "GREEN")
-                page.screenshot(path="/home/timo-dell-h6lmr53/social-content-generator/artifacts/tumblr_auth_debug.png")
-            except Exception as e:
-                print("Auth debug error:", e)
 
             # ── Extract post trail ────────────────────────────────────────────
             ConsoleFormatter.print_colored("Extracting post data...", "YELLOW")
@@ -417,21 +409,17 @@ class TumblrScraper:
 
             if not post_data or not post_data.get("trail"):
                 ConsoleFormatter.print_colored("No trail data found.", "RED")
-                try:
-                    page.screenshot(path="/home/timo-dell-h6lmr53/social-content-generator/artifacts/tumblr_no_trail_debug.png")
-                    ConsoleFormatter.print_colored("Saved tumblr_no_trail_debug.png", "CYAN")
-                except: pass
                 browser.close()
                 return None
 
             source = post_data.get("source", "?")
-            trail  = post_data["trail"]
+            trail = post_data["trail"]
             ConsoleFormatter.print_colored(
                 f"Found {len(trail)} items in reblog trail (source={source}).", "CYAN"
             )
 
             # ── Clean trail items ─────────────────────────────────────────────
-            url_author_match = re.search(r'tumblr\.com/([^/]+)/', url)
+            url_author_match = re.search(r"tumblr\.com/([^/]+)/", url)
             url_author = url_author_match.group(1) if url_author_match else None
 
             for item in trail:
@@ -448,14 +436,14 @@ class TumblrScraper:
             # ── Build main post (OP = first with text) ────────────────────────
             main_item = trail_with_text[0]
             main_post: Dict[str, Any] = {
-                "account":     main_item.get("account", url_author or ""),
-                "text":        main_item.get("text", ""),
-                "media":       main_item.get("media", []),
-                "notes":       post_data.get("notes", 0),
-                "tags":        post_data.get("tags", []),
-                "post_url":    url,
+                "account": main_item.get("account", url_author or ""),
+                "text": main_item.get("text", ""),
+                "media": main_item.get("media", []),
+                "notes": post_data.get("notes", 0),
+                "tags": post_data.get("tags", []),
+                "post_url": url,
                 "replying_to": None,
-                "replies":     [],
+                "replies": [],
             }
 
             # ── Reblog trail replies (lineage) ────────────────────────────────
@@ -463,26 +451,30 @@ class TumblrScraper:
             prev_account = main_post["account"]
             op_idx = trail.index(main_item) + 1
             for t in trail[op_idx:]:
-                acc  = t.get("account", "")
+                acc = t.get("account", "")
                 text = t.get("text", "")
                 if not text:
                     if acc:
                         prev_account = acc
                     continue
-                reblog_replies.append({
-                    "account":     acc,
-                    "text":        text,
-                    "media":       t.get("media", []),
-                    "replying_to": prev_account,
-                    "post_url":    None,
-                    "likes":       0,
-                    "replies":     [],
-                })
+                reblog_replies.append(
+                    {
+                        "account": acc,
+                        "text": text,
+                        "media": t.get("media", []),
+                        "replying_to": prev_account,
+                        "post_url": None,
+                        "likes": 0,
+                        "replies": [],
+                    }
+                )
                 prev_account = acc or prev_account
 
             # ── Scroll notes container ────────────────────────────────────────
             # Page must be scrolled incrementally to trigger lazy loading of the notes container
-            ConsoleFormatter.print_colored("Scrolling to reveal notes container...", "CYAN")
+            ConsoleFormatter.print_colored(
+                "Scrolling to reveal notes container...", "CYAN"
+            )
             for _ in range(4):
                 page.evaluate("() => window.scrollBy(0, 1500)")
                 time.sleep(1.0)
@@ -490,24 +482,37 @@ class TumblrScraper:
             # 2. Click the "Notes" button using Playwright to trigger React events
             try:
                 # Find the notes button (e.g., "38 094 notes") and scroll it into view
-                notes_btn = page.get_by_role("button").filter(
-                    has_text=re.compile(r"\\d+.*notes|\\d+.*r[eé]actions|\\d+.*reacciones|\\d+.*noten", re.IGNORECASE)
-                ).first
-                
+                notes_btn = (
+                    page.get_by_role("button")
+                    .filter(
+                        has_text=re.compile(
+                            r"\\d+.*notes|\\d+.*r[eé]actions|\\d+.*reacciones|\\d+.*noten",
+                            re.IGNORECASE,
+                        )
+                    )
+                    .first
+                )
+
                 if notes_btn.is_visible():
                     notes_btn.scroll_into_view_if_needed()
                     notes_btn.click()
-                    ConsoleFormatter.print_colored("Clicked notes toggle button natively.", "CYAN")
+                    ConsoleFormatter.print_colored(
+                        "Clicked notes toggle button natively.", "CYAN"
+                    )
                 else:
                     # Fallback for old layouts that use anchors instead of buttons
-                    note_href = page.locator('a[href*="/notes"], a[href*="#notes"]').first
+                    note_href = page.locator(
+                        'a[href*="/notes"], a[href*="#notes"]'
+                    ).first
                     if note_href.is_visible():
                         note_href.scroll_into_view_if_needed()
                         note_href.click()
-                        ConsoleFormatter.print_colored("Clicked notes toggle link natively.", "CYAN")
+                        ConsoleFormatter.print_colored(
+                            "Clicked notes toggle link natively.", "CYAN"
+                        )
             except Exception:
                 pass
-                
+
             time.sleep(2.0)
 
             # 3. Bring notes_root into viewport (in case it's below the fold now)
@@ -524,7 +529,8 @@ class TumblrScraper:
             time.sleep(1.0)
 
             ConsoleFormatter.print_colored(
-                f"Scrolling notes container (max {self.max_scrolls} scrolls)...", "YELLOW"
+                f"Scrolling notes container (max {self.max_scrolls} scrolls)...",
+                "YELLOW",
             )
             note_replies_raw = self._inject_and_scroll_notes(
                 page,
@@ -532,13 +538,15 @@ class TumblrScraper:
                 scroll_step=self.scroll_step,
                 sleep_time=self.sleep_time,
             )
-            ConsoleFormatter.print_colored(f"Collected {len(note_replies_raw)} note replies.", "CYAN")
+            ConsoleFormatter.print_colored(
+                f"Collected {len(note_replies_raw)} note replies.", "CYAN"
+            )
 
             # ── Clean note replies ────────────────────────────────────────────
             note_replies: List[Dict] = []
             for note in note_replies_raw:
                 note["account"] = _strip_at(note.get("account", ""))
-                note["text"]    = clean_text(note.get("text", ""))
+                note["text"] = clean_text(note.get("text", ""))
                 note.setdefault("likes", 0)
                 if note.get("text") and note.get("account"):
                     note_replies.append(note)
