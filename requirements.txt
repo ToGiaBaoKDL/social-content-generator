@@ -10,6 +10,7 @@ scipy
 edge-tts
 pydub
 torch
+vieneu
 
 # Video & Downloaders
 yt-dlp>=2024.0.0

@@ -33,11 +33,11 @@
             "voice": "Tuyen",
             "backbone_repo": "pnnbao-ump/VieNeu-TTS-0.3B-q8-gguf",
             "codec_repo": "neuphonic/neucodec-onnx-decoder-int8",
-            "temperature": 0.2,
-            "top_k": 30,
-            "crossfade_p": 0.05,
+            "temperature": 0.7,
+            "top_k": 50,
+            "crossfade_p": 0.1,
             "silence_p": 0.05,
-            "speed": 1.5,
+            "speed": 1.2,
             "keep_pitch": true
         }
     },

@@ -56,18 +56,13 @@ class TtsEdgeSettings:
 @dataclass
 class TtsVieneuSettings:
     voice: str = "Tuyen"
-    # Top 2 CPU models:
-    # 1. pnnbao-ump/VieNeu-TTS-0.3B-q8-gguf (Ultra fast, good quality)
-    # 2. pnnbao-ump/VieNeu-TTS-q8-gguf (Slightly slower, best quality)
     backbone_repo: str = "pnnbao-ump/VieNeu-TTS-0.3B-q8-gguf"
-    # CPU optimized codec:
     codec_repo: str = "neuphonic/neucodec-onnx-decoder-int8"
-    # Voice inference overrides:
-    temperature: float = 0.5
-    top_k: int = 30
+    temperature: float = 0.7
+    top_k: int = 50
     crossfade_p: float = 0.1
     silence_p: float = 0.05
-    speed: float = 1.5
+    speed: float = 1.2
     keep_pitch: bool = True
 
 
