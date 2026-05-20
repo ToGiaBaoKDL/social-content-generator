@@ -28,7 +28,7 @@ class ScraperSettings:
         "Chrome/120.0.0.0 Safari/537.36"
     )
     viewport: Dict[str, int] = field(
-        default_factory=lambda: {"width": 1280, "height": 800}
+        default_factory=lambda: {"width": 1280, "height": 900}
     )
     locale: str = "en-US"
 
@@ -39,7 +39,7 @@ class ScreenshotSettings:
     timeout_ms: int = 15_000
     slow_mo: int = 800
     viewport: Dict[str, int] = field(
-        default_factory=lambda: {"width": 600, "height": 900}
+        default_factory=lambda: {"width": 640, "height": 900}
     )
     device_scale_factor: int = 2
     crop_images: bool = True
@@ -68,7 +68,7 @@ class VideoSettings:
     backend: str = "ffmpeg"
     width: int = 1080
     height: int = 1920
-    background_video: str = "assets/backgrounds/minecraft/minecraft.mp4"
+    background_video: str = "assets/backgrounds/minecraft"
     bg_volume: float = 0.1
     max_sub_replies: int = 1
     margin_time: float = 0.3

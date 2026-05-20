@@ -15,8 +15,19 @@ Each platform pipeline follows 5 steps: scrape post, capture screenshots, synthe
 ## Installation
 
 ```bash
-pip install -r requirements.txt
+# Tạo virtual environment
+uv venv
+
+# Kích hoạt môi trường
+source .venv/bin/activate
+
+# Cài đặt dependencies
+uv pip install -r requirements.txt
+
+# Cài đặt Playwright Chromium
 playwright install chromium
+
+# Cài đặt FFmpeg (Linux)
 sudo apt install ffmpeg -y
 ```
 
@@ -164,7 +175,19 @@ Each platform has a `platforms/<name>/config/settings.json` file. Common paramet
   "output": { "artifacts_dir": "artifacts/twitter" },
   "filter": { "min_likes": 100, "min_sub_likes": 0 },
   "screenshot": { "enabled": true, "crop_images": true },
-  "tts": { "enabled": true },
+  "tts": {
+    "enabled": true,
+    "active_provider": "vieneu",
+    "vieneu": {
+      "voice": "Tuyen",
+      "backbone_repo": "pnnbao-ump/VieNeu-TTS-v2",
+      "gguf_filename": "VieNeu-TTS-v2-Q4-K-M.gguf",
+      "codec_repo": "neuphonic/neucodec-onnx-decoder-int8",
+      "temperature": 0.7,
+      "top_k": 50,
+      "speed": 1.2
+    }
+  },
   "video": { "enabled": true, "background_video": "assets/backgrounds/minecraft" }
 }
 ```

@@ -56,6 +56,7 @@ def get_vieneu(settings_tts) -> Any:
 
         _VIENEU_ENGINE = Vieneu(
             backbone_repo=settings_tts.vieneu.backbone_repo,
+            gguf_filename=settings_tts.vieneu.gguf_filename,
             codec_repo=settings_tts.vieneu.codec_repo,
             backbone_device=device,
             codec_device=device,

@@ -13,7 +13,7 @@ PROJECT_ROOT = Path(__file__).parents[3]
 @dataclass
 class ScraperSettings:
     timeout_ms: int = 15_000
-    max_scrolls: int = 10
+    max_scrolls: int = 2
     fetch_media: bool = True
     slow_mo: int = 50
     scroll_step: int = 2000
@@ -50,7 +50,8 @@ class TtsEdgeSettings:
 @dataclass
 class TtsVieneuSettings:
     voice: str = "Tuyen"
-    backbone_repo: str = "pnnbao-ump/VieNeu-TTS-0.3B-q8-gguf"
+    backbone_repo: str = "pnnbao-ump/VieNeu-TTS-v2"
+    gguf_filename: str = "VieNeu-TTS-v2-Q4-K-M.gguf"
     codec_repo: str = "neuphonic/neucodec-onnx-decoder-int8"
     temperature: float = 0.7
     top_k: int = 50
@@ -70,11 +71,11 @@ class TtsSettings:
 
 @dataclass
 class VideoSettings:
-    enabled: bool = False
+    enabled: bool = True
     backend: str = "ffmpeg"
     width: int = 1080
     height: int = 1920
-    background_video: str = "assets/backgrounds/minecraft/minecraft.mp4"
+    background_video: str = "assets/backgrounds/minecraft"
     bg_volume: float = 0.1
     max_sub_replies: int = 2
     margin_time: float = 0.3

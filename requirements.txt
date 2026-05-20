@@ -1,19 +1,19 @@
 # Core
-typer>=0.9
-playwright>=1.40
+typer>=0.25.1
+playwright>=1.60.0
 
 # TTS (Pocket-TTS — Kyutai Labs)
-pocket-tts
-scipy
+pocket-tts>=2.1.0
+scipy>=1.15.3
 
 # Vietnamese TTS (Edge-TTS & VieNeu)
-edge-tts
-pydub
-torch
-vieneu
+edge-tts>=7.2.8
+pydub>=0.25.1
+torch>=2.12.0
+vieneu>=2.7.0
 
 # Video & Downloaders
-yt-dlp>=2024.0.0
+yt-dlp>=2026.3.17
 
 # Image Processing
-opencv-python-headless>=4.9.0
+opencv-python-headless>=4.13.0.92

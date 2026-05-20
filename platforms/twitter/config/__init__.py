@@ -13,8 +13,8 @@ PROJECT_ROOT = Path(__file__).parents[3]
 @dataclass
 class ScraperSettings:
     timeout_ms: int = 15_000
-    max_scrolls: int = 15
-    sub_reply_max_scrolls: int = 3
+    max_scrolls: int = 2
+    sub_reply_max_scrolls: int = 2
     fetch_media: bool = True
     group_author_posts: bool = False
     slow_mo: int = 50
@@ -65,11 +65,11 @@ class TtsSettings:
 
 @dataclass
 class VideoSettings:
-    enabled: bool = False
+    enabled: bool = True
     backend: str = "ffmpeg"
     width: int = 1080
     height: int = 1920
-    background_video: str = "assets/backgrounds/minecraft/minecraft.mp4"
+    background_video: str = "assets/backgrounds/minecraft"
     bg_volume: float = 0.1
     max_sub_replies: int = 1
     margin_time: float = 0.3

@@ -17,7 +17,7 @@ class TwitterScraper:
         sub_reply_max_scrolls: int = 3,
         fetch_media: bool = False,
         cookies_file: Optional[str] = None,
-        group_author_posts: bool = True,
+        group_author_posts: bool = False,
         slow_mo: int = 50,
         scroll_step: int = 3000,
         sleep_time: float = 2.0,
