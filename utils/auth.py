@@ -4,6 +4,11 @@ from typing import Optional
 
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
+from utils.browser_stealth import (
+    launch_browser,
+    new_stealth_context,
+    inject_stealth_scripts,
+)
 
 
 def interactive_login(
@@ -21,24 +26,7 @@ def interactive_login(
     """Open a browser, navigate to *login_url*, wait for the user to log in,
     then save session cookies to *credentials_file*.
 
-    Parameters
-    ----------
-    login_url: str
-        The platform login page URL.
-    credentials_file: Path
-        Destination path for the exported cookies JSON.
-    viewport, locale, user_agent:
-        Browser context overrides.
-    headless: bool
-        Run browser headless (default False for interactive login).
-    channel: str | None
-        Playwright browser channel, e.g. ``"chrome"``.
-    slow_mo: int | None
-        Slow-motion delay in milliseconds (useful for flaky sites).
-    use_firefox_fallback: bool
-        If Chromium fails to launch, try Firefox as a last resort.
-    extra_launch_args: list | None
-        Extra CLI arguments passed to the browser.
+    Uses stealth launch args & context to reduce automation fingerprint.
     """
     credentials_file.parent.mkdir(parents=True, exist_ok=True)
     ConsoleFormatter.print_colored(
@@ -47,38 +35,21 @@ def interactive_login(
         bold=True,
     )
 
-    args = extra_launch_args or ["--disable-blink-features=AutomationControlled"]
-
     with sync_playwright() as pw:
-        browser = None
-        # 1) Try Chromium with channel (e.g. real Chrome)
-        try:
-            launch_kwargs: dict = {"headless": headless, "args": args}
-            if channel:
-                launch_kwargs["channel"] = channel
-            if slow_mo is not None:
-                launch_kwargs["slow_mo"] = slow_mo
-            browser = pw.chromium.launch(**launch_kwargs)
-        except Exception:
-            # 2) Fallback: Chromium without channel
-            try:
-                launch_kwargs = {"headless": headless, "args": args}
-                if slow_mo is not None:
-                    launch_kwargs["slow_mo"] = slow_mo
-                browser = pw.chromium.launch(**launch_kwargs)
-            except Exception:
-                # 3) Optional Firefox fallback
-                if use_firefox_fallback:
-                    browser = pw.firefox.launch(headless=headless)
-                else:
-                    raise
-
-        ctx = browser.new_context(
+        browser = launch_browser(
+            pw,
+            headless=headless,
+            slow_mo=slow_mo,
+            channel=channel,
+        )
+        ctx = new_stealth_context(
+            browser,
             viewport=viewport,
             locale=locale,
             user_agent=user_agent,
         )
         page = ctx.new_page()
+        inject_stealth_scripts(page, viewport=viewport, locale=locale)
         page.goto(login_url)
         input(
             "  → After logging in successfully, press Enter here to save cookies and exit…"

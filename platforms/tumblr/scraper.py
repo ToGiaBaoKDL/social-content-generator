@@ -1,11 +1,16 @@
 import os
-import time
 import re
 from typing import Dict, Any, List, Optional
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import load_cookies
 from utils.scrape_helpers import clean_text, intercept_route
+from utils.browser_stealth import (
+    launch_browser,
+    new_stealth_context,
+    inject_stealth_scripts,
+    random_delay,
+)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -357,7 +362,7 @@ class TumblrScraper:
             page.evaluate(
                 f"() => {{ var c = window._notesEl; if (c) c.scrollTop += {scroll_step}; }}"
             )
-            time.sleep(sleep_time)
+            random_delay(base=sleep_time, sigma=sleep_time * 0.25)
             new_count = page.evaluate(_HARVEST_JS)
             if new_count == last_count:
                 stale += 1
@@ -371,23 +376,22 @@ class TumblrScraper:
 
     def scrape_post(self, url: str) -> Optional[Dict[str, Any]]:
         with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=self.headless,
-                slow_mo=self.slow_mo,
-                args=["--disable-blink-features=AutomationControlled"],
+            browser = launch_browser(
+                p, headless=self.headless, slow_mo=self.slow_mo, channel="chrome"
             )
-            context = browser.new_context(
-                user_agent=self.user_agent,
+            context = new_stealth_context(
+                browser,
                 viewport=self.viewport,
                 locale=self.locale,
+                user_agent=self.user_agent,
             )
+            page = context.new_page()
+            inject_stealth_scripts(page, viewport=self.viewport, locale=self.locale)
             context.route(
                 "**/*", lambda route: intercept_route(route, self.fetch_media)
             )
             if self.cookies_file and os.path.exists(self.cookies_file):
                 load_cookies(self.cookies_file, context)
-
-            page = context.new_page()
             ConsoleFormatter.print_colored(f"Accessing: {url}", "YELLOW")
             page.goto(url, wait_until="domcontentloaded")
 
@@ -401,7 +405,7 @@ class TumblrScraper:
                 browser.close()
                 return None
 
-            time.sleep(self.initial_sleep)
+            random_delay(base=self.initial_sleep, sigma=self.initial_sleep * 0.3)
 
             # ── Extract post trail ────────────────────────────────────────────
             ConsoleFormatter.print_colored("Extracting post data...", "YELLOW")
@@ -477,7 +481,7 @@ class TumblrScraper:
             )
             for _ in range(4):
                 page.evaluate("() => window.scrollBy(0, 1500)")
-                time.sleep(1.0)
+                random_delay(base=1.0, sigma=0.2)
 
             # 2. Click the "Notes" button using Playwright to trigger React events
             try:
@@ -513,7 +517,7 @@ class TumblrScraper:
             except Exception:
                 pass
 
-            time.sleep(2.0)
+            random_delay(base=2.0, sigma=0.4)
 
             # 3. Bring notes_root into viewport (in case it's below the fold now)
             try:
@@ -526,7 +530,7 @@ class TumblrScraper:
                 """)
             except Exception:
                 pass
-            time.sleep(1.0)
+            random_delay(base=1.0, sigma=0.2)
 
             ConsoleFormatter.print_colored(
                 f"Scrolling notes container (max {self.max_scrolls} scrolls)...",

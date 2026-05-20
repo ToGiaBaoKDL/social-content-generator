@@ -1,11 +1,16 @@
 import os
-import time
 import re
 from typing import Dict, Any, Optional
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import load_cookies
 from utils.scrape_helpers import intercept_route
+from utils.browser_stealth import (
+    launch_browser,
+    new_stealth_context,
+    inject_stealth_scripts,
+    random_delay,
+)
 
 
 SEL_ANSWER_CARD = '[class*="styles_container_"][class*="nr-card"]'
@@ -225,7 +230,7 @@ class NoronScraper:
         stale = 0
         for _ in range(max_scrolls):
             page.evaluate(f"window.scrollBy(0, {self.scroll_step})")
-            time.sleep(1.5)
+            random_delay(base=1.5, sigma=0.3)
             new_count = page.locator(SEL_ANSWER_CARD).count()
             if new_count == last_count:
                 stale += 1
@@ -246,37 +251,37 @@ class NoronScraper:
                 if re.match(r"\d+\s*Bình luận", text):
                     btn.click()
                     clicked += 1
-                    time.sleep(1.0)
+                    random_delay(base=1.0, sigma=0.2)
             except Exception:
                 pass
         if clicked:
             ConsoleFormatter.print_colored(
                 f"  Expanded {clicked} comment sections.", "CYAN"
             )
-            time.sleep(1.5)
+            random_delay(base=1.5, sigma=0.3)
 
     def scrape_post(self, url: str) -> Optional[Dict[str, Any]]:
         _redirected = False
         with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=self.headless,
-                slow_mo=self.slow_mo,
-                args=["--disable-blink-features=AutomationControlled"],
+            browser = launch_browser(
+                p, headless=self.headless, slow_mo=self.slow_mo, channel="chrome"
             )
-            context = browser.new_context(
-                user_agent=self.user_agent,
+            context = new_stealth_context(
+                browser,
                 viewport=self.viewport,
                 locale=self.locale,
+                user_agent=self.user_agent,
             )
+            page = context.new_page()
+            inject_stealth_scripts(page, viewport=self.viewport, locale=self.locale)
             context.route(
                 "**/*", lambda route: intercept_route(route, self.fetch_media)
             )
             if self.cookies_file and os.path.exists(self.cookies_file):
                 load_cookies(self.cookies_file, context)
-            page = context.new_page()
             ConsoleFormatter.print_colored(f"Accessing: {url}", "YELLOW")
             page.goto(url, wait_until="load", timeout=self.timeout_ms * 2)
-            time.sleep(2)
+            random_delay(base=2.0, sigma=0.4)
             post_id = url.rstrip("/").split("/")[-1]
             actual_url = page.url
             if post_id not in actual_url:
@@ -284,9 +289,9 @@ class NoronScraper:
                     f"Redirected to {actual_url} — retrying navigation to post...",
                     "YELLOW",
                 )
-                time.sleep(2)
+                random_delay(base=2.0, sigma=0.4)
                 page.goto(url, wait_until="load", timeout=self.timeout_ms * 2)
-                time.sleep(2)
+                random_delay(base=2.0, sigma=0.4)
                 actual_url = page.url
                 if post_id not in actual_url:
                     ConsoleFormatter.print_colored(
@@ -306,7 +311,7 @@ class NoronScraper:
                     "No answer cards found — trying to extract main post only.",
                     "YELLOW",
                 )
-            time.sleep(2)
+            random_delay(base=2.0, sigma=0.4)
             ConsoleFormatter.print_colored(
                 f"Scrolling (max {self.max_scrolls})...", "YELLOW"
             )

@@ -1,11 +1,16 @@
 import os
-import time
 import re
 from typing import Dict, Any, List, Optional
 from playwright.sync_api import sync_playwright
 from utils.console import ConsoleFormatter
 from utils.screenshot_base import load_cookies, full_url
-from utils.scrape_helpers import clean_text, intercept_route, parse_metrics
+from utils.scrape_helpers import clean_text, parse_metrics
+from utils.browser_stealth import (
+    launch_browser,
+    new_stealth_context,
+    inject_stealth_scripts,
+    random_delay,
+)
 
 
 class TwitterScraper:
@@ -149,7 +154,7 @@ class TwitterScraper:
         stale = 0
         for _ in range(max_scrolls):
             page.evaluate(f"window.scrollBy(0, {scroll_step})")
-            time.sleep(sleep_time)
+            random_delay(base=sleep_time, sigma=sleep_time * 0.25)
             new_count = page.evaluate("window.harvest()")
             if new_count == last_count:
                 stale += 1
@@ -164,28 +169,19 @@ class TwitterScraper:
         self._visited_urls = set()
         self._collected_posts = set()
         with sync_playwright() as p:
-            try:
-                browser = p.chromium.launch(
-                    headless=self.headless,
-                    slow_mo=self.slow_mo,
-                    channel="chrome",
-                    args=["--disable-blink-features=AutomationControlled"],
-                )
-            except Exception:
-                browser = p.chromium.launch(
-                    headless=self.headless,
-                    slow_mo=self.slow_mo,
-                    args=["--disable-blink-features=AutomationControlled"],
-                )
-            context = browser.new_context(
-                user_agent=self.user_agent, viewport=self.viewport, locale=self.locale
+            browser = launch_browser(
+                p, headless=self.headless, slow_mo=self.slow_mo, channel="chrome"
             )
-            context.route(
-                "**/*", lambda route: intercept_route(route, self.fetch_media)
+            context = new_stealth_context(
+                browser,
+                viewport=self.viewport,
+                locale=self.locale,
+                user_agent=self.user_agent,
             )
+            page = context.new_page()
+            inject_stealth_scripts(page, viewport=self.viewport, locale=self.locale)
             if self.cookies_file and os.path.exists(self.cookies_file):
                 load_cookies(self.cookies_file, context)
-            page = context.new_page()
             ConsoleFormatter.print_colored(f"Accessing: {url}", "YELLOW")
             page.goto(url, wait_until="domcontentloaded")
             ConsoleFormatter.print_colored("Waiting for content to load...", "YELLOW")
@@ -197,7 +193,7 @@ class TwitterScraper:
                 ConsoleFormatter.print_colored("Could not load page.", "RED")
                 browser.close()
                 return None
-            time.sleep(self.initial_sleep)
+            random_delay(base=self.initial_sleep, sigma=self.initial_sleep * 0.3)
             ConsoleFormatter.print_colored(
                 f"Scrolling (max {self.max_scrolls})...", "YELLOW"
             )
@@ -312,7 +308,7 @@ class TwitterScraper:
             page.wait_for_selector(
                 'article[data-testid="tweet"]', timeout=self.timeout_ms
             )
-            time.sleep(2)
+            random_delay(base=2.0, sigma=0.4)
             replies = self._inject_and_scroll(
                 page,
                 max_scrolls=self.sub_reply_max_scrolls,
