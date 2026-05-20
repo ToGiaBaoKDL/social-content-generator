@@ -70,6 +70,13 @@ def scrape(
     headless: Annotated[
         bool, typer.Option("--headless", help="Run browser headless.")
     ] = False,
+    browser_channel: Annotated[
+        Optional[str],
+        typer.Option(
+            "--browser-channel",
+            help="Playwright browser channel ('chrome', 'chromium', or null for bundled).",
+        ),
+    ] = settings.scraper.browser_channel,
 ) -> None:
     cookies = (
         str(settings.credentials_file) if settings.credentials_file.exists() else None
@@ -99,6 +106,7 @@ def scrape(
         locale=settings.scraper.locale,
         min_likes=min_likes,
         min_sub_likes=min_sub_likes,
+        browser_channel=browser_channel,
     )
     run_pipeline(
         scraper_fn=scraper.scrape_post,

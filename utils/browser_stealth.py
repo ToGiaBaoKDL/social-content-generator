@@ -88,7 +88,7 @@ def launch_browser(
     *,
     headless: bool = False,
     slow_mo: Optional[int] = None,
-    channel: str = "chrome",
+    channel: Optional[str] = "chrome",
 ) -> Browser:
     """Launch Chromium with stealth args, preferring real Chrome when available."""
     import os

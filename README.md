@@ -116,10 +116,6 @@ python -m platforms.noron scrape "https://noron.vn/posts/SLUG" -v
 
 # Custom settings
 python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
-
-# OmniVoice voice cloning
-python -m platforms.noron scrape "URL" -v --provider omnivoice
-python -m platforms.noron scrape "URL" -v --provider omnivoice --ref-audio assets/voices/custom.mp3
 ```
 
 **Additional Flags:**
@@ -128,10 +124,7 @@ python -m platforms.noron scrape "URL" -v --provider omnivoice --ref-audio asset
 |------|-------------|
 | `-l / --min-upvotes` | Filter answers by upvotes |
 | `--min-sub-likes` | Filter sub-replies by like count |
-| `--provider` | TTS: `edge-tts`, `vieneu`, or `omnivoice` |
-| `--voice` | Voice override (edge-tts / vieneu preset) |
-| `--ref-audio` | OmniVoice reference audio for voice cloning |
-| `--ref-text` | OmniVoice reference text (optional) |
+| `--provider` | TTS: `edge-tts` or `vieneu` |
 
 ---
 

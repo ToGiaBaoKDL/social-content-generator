@@ -10,7 +10,8 @@
             "width": 1280,
             "height": 800
         },
-        "locale": "en-US"
+        "locale": "en-US",
+        "browser_channel": "chrome"
     },
     "screenshot": {
         "enabled": true,

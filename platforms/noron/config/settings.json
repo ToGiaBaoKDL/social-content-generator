@@ -8,7 +8,8 @@
             "width": 1280,
             "height": 800
         },
-        "locale": "vi-VN"
+        "locale": "vi-VN",
+        "browser_channel": "chrome"
     },
     "screenshot": {
         "enabled": true,
@@ -40,15 +41,6 @@
             "silence_p": 0.05,
             "speed": 1.2,
             "keep_pitch": true
-        },
-        "omnivoice": {
-            "model": "k2-fsa/OmniVoice",
-            "device": "cuda",
-            "dtype": "float16",
-            "ref_audio": "assets/voices/ngoc-huyen.mp3",
-            "ref_text": null,
-            "num_step": 32,
-            "speed": 1.0
         }
     },
     "video": {

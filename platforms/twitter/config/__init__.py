@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 from utils.config_loader import load_settings
 
@@ -32,6 +32,7 @@ class ScraperSettings:
         default_factory=lambda: {"width": 1280, "height": 800}
     )
     locale: str = "en-US"
+    browser_channel: Optional[str] = "chrome"
 
 
 @dataclass

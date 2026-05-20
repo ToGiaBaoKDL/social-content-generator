@@ -26,6 +26,7 @@ class ScraperSettings:
         default_factory=lambda: {"width": 1280, "height": 800}
     )
     locale: str = "vi-VN"
+    browser_channel: Optional[str] = "chrome"
 
 
 @dataclass
@@ -62,23 +63,11 @@ class TtsVieneuSettings:
 
 
 @dataclass
-class TtsOmnivoiceSettings:
-    model: str = "k2-fsa/OmniVoice"
-    device: str = "cuda"
-    dtype: str = "float16"
-    ref_audio: Optional[str] = "assets/voices/ngoc-huyen.mp3"
-    ref_text: Optional[str] = None
-    num_step: int = 32
-    speed: float = 1.0
-
-
-@dataclass
 class TtsSettings:
     enabled: bool = True
     active_provider: str = "vieneu"
     edge_tts: TtsEdgeSettings = field(default_factory=TtsEdgeSettings)
     vieneu: TtsVieneuSettings = field(default_factory=TtsVieneuSettings)
-    omnivoice: TtsOmnivoiceSettings = field(default_factory=TtsOmnivoiceSettings)
 
 
 @dataclass

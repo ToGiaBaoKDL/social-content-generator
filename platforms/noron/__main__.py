@@ -1,5 +1,5 @@
 import typer
-from typing import Annotated, Any, Dict, Optional
+from typing import Annotated, Optional
 from .scraper import NoronScraper
 from utils.auth import interactive_login
 from utils.console import ConsoleFormatter
@@ -51,31 +51,10 @@ def scrape(
         ),
     ] = settings.video.enabled,
     provider: Annotated[
-        str,
-        typer.Option(
-            "--provider", help="TTS provider: 'edge-tts', 'vieneu', or 'omnivoice'."
-        ),
+        str, typer.Option("--provider", help="TTS provider: 'edge-tts' or 'vieneu'.")
     ] = settings.tts.active_provider,
     voice: Annotated[
-        Optional[str],
-        typer.Option(
-            "--voice",
-            help="TTS voice (edge-tts: preset, vieneu: preset ID, omnivoice: ignored).",
-        ),
-    ] = None,
-    ref_audio: Annotated[
-        Optional[str],
-        typer.Option(
-            "--ref-audio",
-            help="OmniVoice reference audio path for voice cloning (overrides config).",
-        ),
-    ] = None,
-    ref_text: Annotated[
-        Optional[str],
-        typer.Option(
-            "--ref-text",
-            help="OmniVoice reference text (optional, omit for Whisper auto-transcribe).",
-        ),
+        Optional[str], typer.Option("--voice", help="TTS voice override.")
     ] = None,
     verbose: Annotated[
         bool, typer.Option("--verbose", help="Print full post and all replies.")
@@ -90,6 +69,13 @@ def scrape(
     headless: Annotated[
         bool, typer.Option("--headless", help="Run browser headless.")
     ] = False,
+    browser_channel: Annotated[
+        Optional[str],
+        typer.Option(
+            "--browser-channel",
+            help="Playwright browser channel ('chrome', 'chromium', or null for bundled).",
+        ),
+    ] = settings.scraper.browser_channel,
 ) -> None:
     cookies = (
         str(settings.credentials_file) if settings.credentials_file.exists() else None
@@ -113,14 +99,8 @@ def scrape(
         locale=settings.scraper.locale,
         min_upvotes=min_upvotes,
         min_sub_likes=min_sub_likes,
+        browser_channel=browser_channel,
     )
-    # Build OmniVoice overrides for pipeline
-    tts_extra: Dict[str, Any] = {"provider": provider}
-    if ref_audio is not None:
-        tts_extra["ref_audio"] = ref_audio
-    if ref_text is not None:
-        tts_extra["ref_text"] = ref_text
-
     run_pipeline(
         scraper_fn=scraper.scrape_post,
         url=url,
@@ -138,7 +118,7 @@ def scrape(
                 data, out_dir, settings.output
             ),
             project_root=str(PROJECT_ROOT),
-            tts_extra=tts_extra,
+            tts_extra={"provider": provider},
         ),
         screenshot=screenshot,
         tts=tts,

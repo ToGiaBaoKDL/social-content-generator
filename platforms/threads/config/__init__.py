@@ -32,6 +32,7 @@ class ScraperSettings:
         default_factory=lambda: {"width": 1280, "height": 800}
     )
     locale: str = "vi-VN"
+    browser_channel: Optional[str] = "chrome"
 
 
 @dataclass

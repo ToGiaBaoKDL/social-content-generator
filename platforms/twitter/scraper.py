@@ -34,10 +34,12 @@ class TwitterScraper:
         locale: str = "en-US",
         min_likes: int = 100,
         min_sub_likes: int = 0,
+        browser_channel: Optional[str] = "chrome",
     ):
         self.headless = headless
         self.timeout_ms = timeout_ms
         self.max_scrolls = max_scrolls
+        self.browser_channel = browser_channel
         self.sub_reply_max_scrolls = sub_reply_max_scrolls
         self.fetch_media = fetch_media
         self.cookies_file = cookies_file
@@ -170,7 +172,7 @@ class TwitterScraper:
         self._collected_posts = set()
         with sync_playwright() as p:
             browser = launch_browser(
-                p, headless=self.headless, slow_mo=self.slow_mo, channel="chrome"
+                p, headless=self.headless, slow_mo=self.slow_mo, channel=self.browser_channel
             )
             context = new_stealth_context(
                 browser,

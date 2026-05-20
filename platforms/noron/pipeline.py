@@ -17,7 +17,7 @@ def generate_audio(
     voice: Optional[str] = None,
     normalize: bool = False,
     provider: Optional[str] = None,
-    **kwargs,
+    **_kwargs,
 ) -> Dict[str, Any]:
     return generate_audio_vi(
         manifest=manifest,
@@ -26,8 +26,6 @@ def generate_audio(
         voice=voice,
         normalize=normalize,
         provider=provider,
-        ref_audio=kwargs.get("ref_audio"),
-        ref_text=kwargs.get("ref_text"),
     )
 
 

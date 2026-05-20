@@ -10,7 +10,8 @@
             "width": 1280,
             "height": 800
         },
-        "locale": "vi-VN"
+        "locale": "vi-VN",
+        "browser_channel": "chrome"
     },
     "screenshot": {
         "enabled": true,
