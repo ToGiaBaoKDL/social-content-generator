@@ -3,17 +3,19 @@ typer>=0.25.1
 playwright>=1.60.0
 
 # TTS (Pocket-TTS — Kyutai Labs)
-pocket-tts>=2.1.0
+pocket-tts
 scipy>=1.15.3
 
-# Vietnamese TTS (Edge-TTS & VieNeu)
+# Vietnamese TTS (Edge-TTS, VieNeu, OmniVoice)
 edge-tts>=7.2.8
 pydub>=0.25.1
 torch>=2.12.0
-vieneu>=2.7.0
+vieneu
+omnivoice>=0.1.5
 
 # Video & Downloaders
 yt-dlp>=2026.3.17
 
 # Image Processing
 opencv-python-headless>=4.13.0.92
+

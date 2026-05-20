@@ -4,6 +4,7 @@ utils/vi/tts.py — Vietnamese TTS providers shared by Noron and Threads pipelin
 Providers:
   • edge-tts  — Free Microsoft Edge neural voice (MP3).
   • vieneu    — Local Vietnamese TTS with voice cloning (WAV).
+  • omnivoice — k2-fsa/OmniVoice zero-shot TTS with voice cloning (WAV, GPU).
 """
 
 import os
@@ -130,6 +131,87 @@ def _apply_speed(wav_path: str, speed: float, keep_pitch: bool) -> None:
         raise e
 
 
+# ── OmniVoice ─────────────────────────────────────────────────────────────────
+
+_OMNIVOICE_ENGINE = None
+_omni_lock = threading.Lock()
+
+
+def get_omnivoice(settings_tts) -> Any:
+    """Lazy-initialize OmniVoice engine (singleton, GPU)."""
+    global _OMNIVOICE_ENGINE
+    if _OMNIVOICE_ENGINE is None:
+        with _omni_lock:
+            if _OMNIVOICE_ENGINE is None:
+                import torch
+                from omnivoice import OmniVoice
+
+                cfg = settings_tts.omnivoice
+                dtype = torch.float16 if cfg.dtype == "float16" else torch.float32
+
+                ConsoleFormatter.print_colored(
+                    f"  [omnivoice] Loading model {cfg.model} on {cfg.device} …",
+                    "CYAN",
+                )
+                _OMNIVOICE_ENGINE = OmniVoice.from_pretrained(
+                    cfg.model,
+                    device_map=cfg.device,
+                    dtype=dtype,
+                )
+                ConsoleFormatter.print_colored(
+                    f"  [omnivoice] Model ready on {cfg.device}",
+                    "GREEN",
+                )
+    return _OMNIVOICE_ENGINE
+
+
+def synth_omnivoice(
+    text: str,
+    path: str,
+    settings_tts,
+    *,
+    ref_audio_override: Optional[str] = None,
+    ref_text_override: Optional[str] = None,
+) -> None:
+    """OmniVoice synthesis → WAV (voice cloning if ref_audio is set)."""
+    import soundfile as sf
+
+    engine = get_omnivoice(settings_tts)
+    cfg = settings_tts.omnivoice
+
+    wav_path = os.path.splitext(path)[0] + ".wav"
+
+    # Resolve ref_audio: CLI override > config > None
+    ref_audio = ref_audio_override if ref_audio_override is not None else cfg.ref_audio
+    ref_text = ref_text_override if ref_text_override is not None else cfg.ref_text
+
+    # Resolve ref_audio path relative to project root if needed
+    if ref_audio and not os.path.isabs(ref_audio):
+        project_root = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
+        ref_audio = os.path.join(project_root, ref_audio)
+
+    with _omni_lock:
+        if ref_audio and os.path.exists(ref_audio):
+            audio = engine.generate(
+                text=text,
+                ref_audio=ref_audio,
+                ref_text=ref_text or None,
+                num_step=cfg.num_step,
+                speed=cfg.speed,
+            )
+        else:
+            audio = engine.generate(
+                text=text,
+                num_step=cfg.num_step,
+                speed=cfg.speed,
+            )
+
+        # audio is list[np.ndarray] at 24 kHz
+        sf.write(wav_path, audio[0], 24000)
+
+
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 
@@ -140,28 +222,33 @@ def generate_audio_vi(
     voice: Optional[str] = None,
     normalize: bool = False,
     provider: Optional[str] = None,
+    ref_audio: Optional[str] = None,
+    ref_text: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Generate audio for every manifest entry that has text.
 
     Args:
-        manifest:     build_manifest() output.
-        out_dir:      Directory for audio files.
-        settings_tts: The `settings.tts` dataclass from the calling platform.
-        voice:        Voice name/ID (provider-dependent).
-        normalize:    Pre-process text with normalize_for_tts().
-        provider:     'edge-tts' or 'vieneu'. Default: settings_tts.active_provider.
+        manifest:      build_manifest() output.
+        out_dir:       Directory for audio files.
+        settings_tts:  The `settings.tts` dataclass from the calling platform.
+        voice:         Voice name/ID (edge-tts / vieneu). Ignored for omnivoice.
+        normalize:     Pre-process text with normalize_for_tts().
+        provider:      'edge-tts', 'vieneu', or 'omnivoice'. Default: settings_tts.active_provider.
+        ref_audio:     OmniVoice reference audio path override (optional).
+        ref_text:      OmniVoice reference text override (optional).
 
     Returns:
         Updated manifest with 'audio' (and optionally 'tts_text') fields.
     """
     active_provider = provider or settings_tts.active_provider
     if voice is None:
-        voice = (
-            settings_tts.edge_tts.voice
-            if active_provider == "edge-tts"
-            else settings_tts.vieneu.voice
-        )
+        if active_provider == "edge-tts":
+            voice = settings_tts.edge_tts.voice
+        elif active_provider == "vieneu":
+            voice = settings_tts.vieneu.voice
+        else:
+            voice = ""  # omnivoice uses ref_audio, not voice ID
 
     if active_provider == "edge-tts":
         ext = ".mp3"
@@ -175,9 +262,19 @@ def generate_audio_vi(
 
         def synth_fn(text, path, v):
             synth_vieneu(text, path, v, settings_tts)
+    elif active_provider == "omnivoice":
+        ext = ".wav"
+        get_omnivoice(settings_tts)  # warm up
+
+        def synth_fn(text, path, _v):
+            synth_omnivoice(
+                text, path, settings_tts,
+                ref_audio_override=ref_audio,
+                ref_text_override=ref_text,
+            )
     else:
         raise ValueError(
-            f"Unknown TTS provider: {active_provider!r}. Choose: ['edge-tts', 'vieneu']"
+            f"Unknown TTS provider: {active_provider!r}. Choose: ['edge-tts', 'vieneu', 'omnivoice']"
         )
 
     def _process(key: str, entry: Dict[str, Any]) -> None:

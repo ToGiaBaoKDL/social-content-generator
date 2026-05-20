@@ -3,7 +3,6 @@ credentials/
 
 # Generated artifacts
 artifacts/
-assets/
 
 # Python cache
 __pycache__/

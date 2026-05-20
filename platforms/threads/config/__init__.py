@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 from utils.config_loader import load_settings
 
@@ -68,11 +68,23 @@ class TtsVieneuSettings:
 
 
 @dataclass
+class TtsOmnivoiceSettings:
+    model: str = "k2-fsa/OmniVoice"
+    device: str = "cuda"
+    dtype: str = "float16"
+    ref_audio: Optional[str] = "assets/voices/ngoc-huyen.mp3"
+    ref_text: Optional[str] = None
+    num_step: int = 32
+    speed: float = 1.0
+
+
+@dataclass
 class TtsSettings:
     enabled: bool = True
     active_provider: str = "vieneu"
     edge_tts: TtsEdgeSettings = field(default_factory=TtsEdgeSettings)
     vieneu: TtsVieneuSettings = field(default_factory=TtsVieneuSettings)
+    omnivoice: TtsOmnivoiceSettings = field(default_factory=TtsOmnivoiceSettings)
 
 
 @dataclass

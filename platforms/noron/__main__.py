@@ -1,5 +1,5 @@
 import typer
-from typing import Annotated, Optional
+from typing import Annotated, Any, Dict, Optional
 from .scraper import NoronScraper
 from utils.auth import interactive_login
 from utils.console import ConsoleFormatter
@@ -51,10 +51,31 @@ def scrape(
         ),
     ] = settings.video.enabled,
     provider: Annotated[
-        str, typer.Option("--provider", help="TTS provider: 'edge-tts' or 'vieneu'.")
+        str,
+        typer.Option(
+            "--provider", help="TTS provider: 'edge-tts', 'vieneu', or 'omnivoice'."
+        ),
     ] = settings.tts.active_provider,
     voice: Annotated[
-        Optional[str], typer.Option("--voice", help="TTS voice override.")
+        Optional[str],
+        typer.Option(
+            "--voice",
+            help="TTS voice (edge-tts: preset, vieneu: preset ID, omnivoice: ignored).",
+        ),
+    ] = None,
+    ref_audio: Annotated[
+        Optional[str],
+        typer.Option(
+            "--ref-audio",
+            help="OmniVoice reference audio path for voice cloning (overrides config).",
+        ),
+    ] = None,
+    ref_text: Annotated[
+        Optional[str],
+        typer.Option(
+            "--ref-text",
+            help="OmniVoice reference text (optional, omit for Whisper auto-transcribe).",
+        ),
     ] = None,
     verbose: Annotated[
         bool, typer.Option("--verbose", help="Print full post and all replies.")
@@ -93,6 +114,13 @@ def scrape(
         min_upvotes=min_upvotes,
         min_sub_likes=min_sub_likes,
     )
+    # Build OmniVoice overrides for pipeline
+    tts_extra: Dict[str, Any] = {"provider": provider}
+    if ref_audio is not None:
+        tts_extra["ref_audio"] = ref_audio
+    if ref_text is not None:
+        tts_extra["ref_text"] = ref_text
+
     run_pipeline(
         scraper_fn=scraper.scrape_post,
         url=url,
@@ -110,7 +138,7 @@ def scrape(
                 data, out_dir, settings.output
             ),
             project_root=str(PROJECT_ROOT),
-            tts_extra={"provider": provider},
+            tts_extra=tts_extra,
         ),
         screenshot=screenshot,
         tts=tts,

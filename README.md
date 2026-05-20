@@ -7,8 +7,8 @@ Each platform pipeline follows 5 steps: scrape post, capture screenshots, synthe
 |----------|--------|-----------|-----|
 | Twitter/X | `platforms.twitter` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
 | Tumblr | `platforms.tumblr` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
-| Threads | `platforms.threads` | Vietnamese | Edge-TTS / VieNeu |
-| Noron.vn | `platforms.noron` | Vietnamese | Edge-TTS / VieNeu |
+| Threads | `platforms.threads` | Vietnamese | Edge-TTS / VieNeu / [OmniVoice](https://github.com/k2-fsa/OmniVoice) |
+| Noron.vn | `platforms.noron` | Vietnamese | Edge-TTS / VieNeu / [OmniVoice](https://github.com/k2-fsa/OmniVoice) |
 
 ---
 
@@ -77,9 +77,17 @@ python -m platforms.threads scrape "https://www.threads.com/@user/post/ID" -v
 
 | Flag | Description |
 |------|-------------|
-| `--provider` | TTS: `edge-tts` or `vieneu` |
-| `--voice` | Voice override |
+| `--provider` | TTS: `edge-tts`, `vieneu`, or `omnivoice` |
+| `--voice` | Voice override (edge-tts / vieneu preset) |
+| `--ref-audio` | OmniVoice reference audio for voice cloning |
+| `--ref-text` | OmniVoice reference text (optional) |
 | `--min-sub-likes` | Filter sub-replies by like count |
+
+**OmniVoice example:**
+```bash
+python -m platforms.threads scrape "URL" -v --provider omnivoice
+python -m platforms.threads scrape "URL" -v --provider omnivoice --ref-audio assets/voices/custom.mp3
+```
 
 ---
 
@@ -108,6 +116,10 @@ python -m platforms.noron scrape "https://noron.vn/posts/SLUG" -v
 
 # Custom settings
 python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
+
+# OmniVoice voice cloning
+python -m platforms.noron scrape "URL" -v --provider omnivoice
+python -m platforms.noron scrape "URL" -v --provider omnivoice --ref-audio assets/voices/custom.mp3
 ```
 
 **Additional Flags:**
@@ -116,7 +128,10 @@ python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
 |------|-------------|
 | `-l / --min-upvotes` | Filter answers by upvotes |
 | `--min-sub-likes` | Filter sub-replies by like count |
-| `--provider` | TTS: `edge-tts` or `vieneu` |
+| `--provider` | TTS: `edge-tts`, `vieneu`, or `omnivoice` |
+| `--voice` | Voice override (edge-tts / vieneu preset) |
+| `--ref-audio` | OmniVoice reference audio for voice cloning |
+| `--ref-text` | OmniVoice reference text (optional) |
 
 ---
 
@@ -190,6 +205,15 @@ Each platform has a `platforms/<name>/config/settings.json` file. Common paramet
       "temperature": 0.7,
       "top_k": 50,
       "speed": 1.2
+    },
+    "omnivoice": {
+      "model": "k2-fsa/OmniVoice",
+      "device": "cuda",
+      "dtype": "float16",
+      "ref_audio": "assets/voices/ngoc-huyen.mp3",
+      "ref_text": null,
+      "num_step": 32,
+      "speed": 1.0
     }
   },
   "video": { "enabled": true, "background_video": "assets/backgrounds/minecraft" }
