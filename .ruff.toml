@@ -1,0 +1,12 @@
+exclude = [
+    "VieNeu-TTS",
+    "scripts/vieneu_colab_gpu.py",
+    ".venv",
+    "__pycache__",
+    ".git",
+    "artifacts",
+    "credentials",
+    "assets",
+]
+
+line-length = 120
