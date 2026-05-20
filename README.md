@@ -53,7 +53,7 @@ python -m platforms.twitter scrape "URL" -l 200 --voice marius --headless
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-l / --min-likes` | Filter replies by like count | `settings.json` |
-| `-sl / --min-sub-likes` | Filter sub-replies | `settings.json` |
+| `--min-sub-likes` | Filter sub-replies | `settings.json` |
 | `-s / --screenshot` | Capture screenshots | `settings.json` |
 | `-t / --tts` | Generate audio *(implies -s)* | `settings.json` |
 | `-v / --video` | Create video *(implies -t -s)* | `settings.json` |
@@ -62,7 +62,7 @@ python -m platforms.twitter scrape "URL" -l 200 --voice marius --headless
 
 ---
 
-> **Note:** All platforms support the global flags `-s / --screenshot`, `-t / --tts`, `-v / --video`, and `--headless`. Only platform-specific extras are listed below.
+> **Note:** All platforms support the common flags `-l / --min-likes` (or platform-specific variant), `--min-sub-likes`, `-s / --screenshot`, `-t / --tts`, `-v / --video`, `--voice`, `--headless`, `--verbose`, and `--crop-debug`. Only platform-specific extras are listed below.
 
 ---
 
@@ -79,6 +79,7 @@ python -m platforms.threads scrape "https://www.threads.com/@user/post/ID" -v
 |------|-------------|
 | `--provider` | TTS: `edge-tts` or `vieneu` |
 | `--voice` | Voice override |
+| `--min-sub-likes` | Filter sub-replies by like count |
 
 ---
 
@@ -93,7 +94,8 @@ python -m platforms.tumblr scrape "https://user.tumblr.com/post/ID" -v
 
 | Flag | Description |
 |------|-------------|
-| `-l / --min-notes` | Filter notes by interaction count |
+| `-l / --min-likes` | Filter notes by interaction count |
+| `--min-sub-likes` | Filter sub-replies by note count |
 | `--voice` | Voice override |
 
 ---
@@ -113,6 +115,7 @@ python -m platforms.noron scrape "URL" -l 5 --provider edge-tts --headless
 | Flag | Description |
 |------|-------------|
 | `-l / --min-upvotes` | Filter answers by upvotes |
+| `--min-sub-likes` | Filter sub-replies by like count |
 | `--provider` | TTS: `edge-tts` or `vieneu` |
 
 ---
@@ -147,6 +150,7 @@ social-content-generator/
 │   ├── tumblr_cookies.json
 │   └── noron_cookies.json
 │
+├── scripts/                   # utility scripts
 ├── assets/backgrounds/        # background videos (categorized by name)
 └── artifacts/                 # scrape results, local only
 ```

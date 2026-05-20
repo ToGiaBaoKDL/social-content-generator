@@ -25,7 +25,7 @@ def scrape(
     min_sub_likes: Annotated[
         int,
         typer.Option(
-            "-sl", "--min-sub-likes", help="Min likes for sub-replies (0 = keep all)."
+            "--min-sub-likes", help="Min likes for sub-replies (0 = keep all)."
         ),
     ] = settings.filter.min_sub_likes,
     screenshot: Annotated[

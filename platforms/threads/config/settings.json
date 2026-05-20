@@ -32,7 +32,7 @@
             "speed": 1.2
         },
         "vieneu": {
-            "voice": "Tuyen",
+            "voice": "Binh",
             "backbone_repo": "pnnbao-ump/VieNeu-TTS-v2",
             "gguf_filename": "VieNeu-TTS-v2-Q4-K-M.gguf",
             "codec_repo": "neuphonic/neucodec-onnx-decoder-int8",

@@ -31,7 +31,6 @@ def scrape(
     min_sub_likes: Annotated[
         int,
         typer.Option(
-            "-sl",
             "--min-sub-likes",
             help="Min note count for sub-replies (0 = keep all).",
         ),
