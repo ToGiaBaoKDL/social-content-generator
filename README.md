@@ -8,27 +8,30 @@ Each platform pipeline follows 5 steps: scrape post, capture screenshots, synthe
 | Twitter/X | `platforms.twitter` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
 | Tumblr | `platforms.tumblr` | English | [Pocket-TTS](https://github.com/kyutai-labs/pocket-tts) |
 | Threads | `platforms.threads` | Vietnamese | Edge-TTS / VieNeu / [OmniVoice](https://github.com/k2-fsa/OmniVoice) |
-| Noron.vn | `platforms.noron` | Vietnamese | Edge-TTS / VieNeu / [OmniVoice](https://github.com/k2-fsa/OmniVoice) |
+| Noron.vn | `platforms.noron` | Vietnamese | Edge-TTS / VieNeu |
 
 ---
 
 ## Installation
 
-```bash
-# Tạo virtual environment
-uv venv
+### Local (Linux/Mac)
 
-# Kích hoạt môi trường
+```bash
+# 1. Tạo virtual environment
+uv venv
 source .venv/bin/activate
 
-# Cài đặt dependencies
+# 2. Cài PyTorch + torchaudio với CUDA support
+pip install -r requirements-gpu.txt
+
+# 3. Cài dependencies còn lại
 uv pip install -r requirements.txt
 
-# Cài đặt Playwright Chromium
+# 4. Cài Playwright Chromium
 playwright install chromium
 
-# Cài đặt FFmpeg (Linux)
-sudo apt install ffmpeg -y
+# 5. Cài FFmpeg
+sudo apt install ffmpeg -y    # Debian/Ubuntu
 ```
 
 ---
