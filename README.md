@@ -14,15 +14,13 @@ Each platform pipeline follows 5 steps: scrape post, capture screenshots, synthe
 
 ## Installation
 
-### Local (Linux/Mac)
-
 ```bash
 # 1. Tạo virtual environment
 uv venv
 source .venv/bin/activate
 
 # 2. Cài PyTorch + torchaudio với CUDA support
-pip install -r requirements-gpu.txt
+uv pip install -r requirements-gpu.txt
 
 # 3. Cài dependencies còn lại
 uv pip install -r requirements.txt
